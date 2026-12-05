@@ -1,0 +1,58 @@
+spring:
+  application:
+    name: ms-usuarios
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/bicisafe?currentSchema=usuarios}
+    username: ${DB_USERNAME:ms_usuarios}
+    password: ${DB_PASSWORD:ms_usuarios}
+    hikari:
+      maximum-pool-size: ${DB_POOL:3}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.default_schema: usuarios
+  flyway:
+    schemas: usuarios
+    default-schema: usuarios
+    create-schemas: false
+
+server:
+  port: ${PORT:8081}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  pattern:
+    level: "%5p [%X{correlacionId:-}]"
+
+bicisafe:
+  frontend:
+    url: ${FRONTEND_URL:http://localhost:3000}
+  jwt:
+    emisor: ${JWT_EMISOR:bicisafe-lima}
+    vigencia-minutos: ${JWT_VIGENCIA_MINUTOS:1440}
+    clave-privada: ${JWT_CLAVE_PRIVADA:}
+    clave-publica: ${JWT_CLAVE_PUBLICA:}
+  servicio:
+    nombre: ms-usuarios
+    secreto: ${SECRETO_SERVICIOS:secreto-servicios-solo-desarrollo}
+  eventos:
+    destinos:
+      ms-alertas: ${MS_ALERTAS_URL:http://localhost:8084}
+  admin:
+    correo: ${ADMIN_CORREO:}
+    password: ${ADMIN_PASSWORD:}

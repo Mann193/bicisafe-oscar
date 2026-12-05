@@ -1,0 +1,61 @@
+spring:
+  application:
+    name: ms-incidentes
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/bicisafe?currentSchema=incidentes,public}
+    username: ${DB_USERNAME:ms_incidentes}
+    password: ${DB_PASSWORD:ms_incidentes}
+    hikari:
+      maximum-pool-size: ${DB_POOL:3}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.default_schema: incidentes
+  flyway:
+    schemas: incidentes
+    default-schema: incidentes
+    create-schemas: false
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 7MB
+
+server:
+  port: ${PORT:8083}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  pattern:
+    level: "%5p [%X{correlacionId:-}]"
+
+bicisafe:
+  jwt:
+    emisor: ${JWT_EMISOR:bicisafe-lima}
+    clave-publica: ${JWT_CLAVE_PUBLICA:}
+    jwk-set-uri: ${MS_USUARIOS_URL:http://localhost:8081}/api/v1/auth/jwks
+  servicio:
+    nombre: ms-incidentes
+    secreto: ${SECRETO_SERVICIOS:secreto-servicios-solo-desarrollo}
+    usuarios-url: ${MS_USUARIOS_URL:http://localhost:8081}
+  eventos:
+    destinos:
+      ms-alertas: ${MS_ALERTAS_URL:http://localhost:8084}
+      ms-usuarios: ${MS_USUARIOS_URL:http://localhost:8081}
+  supabase:
+    url: ${SUPABASE_URL:}
+    clave-servicio: ${SUPABASE_SERVICE_KEY:}
+    bucket: ${SUPABASE_BUCKET:fotos-incidentes}
+  fotos:
+    directorio: ${FOTOS_DIRECTORIO:./data/fotos}
+    url-publica: ${API_GATEWAY_URL:http://localhost:8080}

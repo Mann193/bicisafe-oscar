@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: ms-rutas
+
+server:
+  port: ${PORT:8082}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  pattern:
+    level: "%5p [%X{correlacionId:-}]"
+
+bicisafe:
+  jwt:
+    emisor: ${JWT_EMISOR:bicisafe-lima}
+    clave-publica: ${JWT_CLAVE_PUBLICA:}
+    jwk-set-uri: ${MS_USUARIOS_URL:http://localhost:8081}/api/v1/auth/jwks
+  servicio:
+    nombre: ms-rutas
+    secreto: ${SECRETO_SERVICIOS:secreto-servicios-solo-desarrollo}
+    usuarios-url: ${MS_USUARIOS_URL:http://localhost:8081}
+  incidentes:
+    url: ${MS_INCIDENTES_URL:http://localhost:8083}
+    tiempo-espera-ms: 3000
+  ors:
+    url-base: ${ORS_URL:https://api.openrouteservice.org}
+    clave: ${ORS_API_KEY:}
+    tiempo-espera-ms: 5000
+  rutas:
+    limite-sugerencias: 6
+    radio-incidentes-metros: 150
