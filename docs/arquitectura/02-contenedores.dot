@@ -1,0 +1,39 @@
+// Figura 2 del DAS: diagrama de contenedores (C4, nivel 2).
+digraph contenedores {
+  graph [fontname="Helvetica", fontsize=11, rankdir=TB, nodesep=0.6, ranksep=0.8, labelloc=t];
+  node  [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled", fontcolor=white, color="#3C7FC0", width=2.4];
+  edge  [fontname="Helvetica", fontsize=9, color="#707070", fontcolor="#505050"];
+  label="BiciSafe Lima - Contenedores (C4 nivel 2)";
+  ciclista [label="Ciclista / Visitante / Administrador\n[Persona]", fillcolor="#08427B"];
+  subgraph cluster_sistema {
+    label="BiciSafe Lima [Sistema de software]"; style=dashed; color="#1168BD"; fontcolor="#1168BD";
+    spa      [label="Aplicación web SPA\n[React 18, Vite, Leaflet]\nMapa, planificador, reportes,\nvalidación y panel de administración", fillcolor="#438DD5"];
+    gateway  [label="API Gateway\n[Java 21, Spring Cloud Gateway]\nEnruta por prefijo, valida JWT,\nCORS, límite de peticiones, correlación", fillcolor="#438DD5"];
+    usuarios [label="ms-usuarios\n[Spring Boot, Security, JPA, Flyway]\nRegistro, sesión, perfil, reputación;\nfirma JWT RS256 y tokens de servicio", fillcolor="#438DD5"];
+    rutas    [label="ms-rutas\n[Spring Boot, Caffeine, Resilience4j]\nGeocodificación, rutas y elevación", fillcolor="#438DD5"];
+    incid    [label="ms-incidentes\n[Spring Boot, JPA, Hibernate Spatial]\nReportes, votos, estados, vigencia,\nparámetros, categorías, estadísticas", fillcolor="#438DD5"];
+    alertas  [label="ms-alertas\n[Spring Boot, JPA, Hibernate Spatial, Mail]\nRutas guardadas, alertas y correos", fillcolor="#438DD5"];
+    bd       [label="Base de datos\n[PostgreSQL 16 + PostGIS]\nEsquemas usuarios, incidentes, alertas\n(un rol por servicio)", fillcolor="#438DD5", shape=cylinder];
+    fotos    [label="Almacén de fotos\n[Supabase Storage]", fillcolor="#438DD5", shape=cylinder];
+  }
+  ors   [label="OpenRouteService\n[Sistema externo]", fillcolor="#999999"];
+  gmail [label="Gmail SMTP\n[Sistema externo]", fillcolor="#999999"];
+
+  ciclista -> spa     [label="Usa [HTTPS]"];
+  spa      -> gateway [label="API /api/v1 + JWT\n[REST/JSON, HTTPS]"];
+  gateway  -> usuarios [label="/auth, /usuarios\n[REST]"];
+  gateway  -> rutas    [label="/rutas [REST]"];
+  gateway  -> incid    [label="/incidentes, /admin [REST]"];
+  gateway  -> alertas  [label="/rutas-guardadas [REST]"];
+  rutas    -> incid    [label="Incidentes cercanos a la ruta\n[REST síncrono + token de servicio,\ncircuit breaker]"];
+  rutas    -> ors      [label="Rutas y geocodificación\n[HTTPS]"];
+  incid    -> alertas  [label="IncidenteConfirmado\n[evento, outbox, HTTPS]", style=dashed];
+  incid    -> usuarios [label="ReporteOcultado,\nIncidenteConfirmadoPorComunidad\n[evento, outbox]", style=dashed];
+  usuarios -> alertas  [label="UsuarioRegistrado,\nRecuperacionSolicitada,\nCuentaEliminada [evento, outbox]", style=dashed];
+  usuarios -> bd [label="esquema usuarios\n[JDBC/TLS]"];
+  incid    -> bd [label="esquema incidentes\n[JDBC/TLS]"];
+  alertas  -> bd [label="esquema alertas\n[JDBC/TLS]"];
+  incid    -> fotos [label="Sube fotos y firma URL\n[HTTPS]"];
+  alertas  -> gmail [label="Correos [SMTP STARTTLS]"];
+  gateway  -> usuarios [label="Clave pública (JWKS)", style=dotted];
+}

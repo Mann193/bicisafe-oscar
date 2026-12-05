@@ -1,0 +1,102 @@
+# Blueprint de Render (plan gratuito): los cinco Web Services de la Tabla 18 del DAS.
+# En Render: New > Blueprint > este repositorio. Las variables marcadas con sync: false
+# se completan en el panel (nunca en el repositorio). autoDeploy está apagado porque el
+# despliegue lo dispara GitHub Actions con el deploy hook de cada servicio al fusionar en main.
+services:
+  - type: web
+    name: bicisafe-gateway
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: services/gateway/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeploy: false
+    envVars:
+      - { key: JWT_EMISOR, value: bicisafe-lima }
+      - { key: JWT_CLAVE_PUBLICA, sync: false }
+      - { key: CORS_ORIGENES, sync: false }
+      - { key: MS_USUARIOS_URL, sync: false }
+      - { key: MS_RUTAS_URL, sync: false }
+      - { key: MS_INCIDENTES_URL, sync: false }
+      - { key: MS_ALERTAS_URL, sync: false }
+
+  - type: web
+    name: bicisafe-ms-usuarios
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: services/ms-usuarios/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeploy: false
+    envVars:
+      - { key: DB_URL, sync: false }
+      - { key: DB_USERNAME, value: ms_usuarios }
+      - { key: DB_PASSWORD, sync: false }
+      - { key: JWT_EMISOR, value: bicisafe-lima }
+      - { key: JWT_CLAVE_PRIVADA, sync: false }
+      - { key: JWT_CLAVE_PUBLICA, sync: false }
+      - { key: SECRETO_SERVICIOS, sync: false }
+      - { key: FRONTEND_URL, sync: false }
+      - { key: MS_ALERTAS_URL, sync: false }
+      - { key: ADMIN_CORREO, sync: false }
+      - { key: ADMIN_PASSWORD, sync: false }
+
+  - type: web
+    name: bicisafe-ms-rutas
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: services/ms-rutas/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeploy: false
+    envVars:
+      - { key: JWT_EMISOR, value: bicisafe-lima }
+      - { key: JWT_CLAVE_PUBLICA, sync: false }
+      - { key: SECRETO_SERVICIOS, sync: false }
+      - { key: MS_USUARIOS_URL, sync: false }
+      - { key: MS_INCIDENTES_URL, sync: false }
+      - { key: ORS_API_KEY, sync: false }
+
+  - type: web
+    name: bicisafe-ms-incidentes
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: services/ms-incidentes/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeploy: false
+    envVars:
+      - { key: DB_URL, sync: false }
+      - { key: DB_USERNAME, value: ms_incidentes }
+      - { key: DB_PASSWORD, sync: false }
+      - { key: JWT_EMISOR, value: bicisafe-lima }
+      - { key: JWT_CLAVE_PUBLICA, sync: false }
+      - { key: SECRETO_SERVICIOS, sync: false }
+      - { key: MS_USUARIOS_URL, sync: false }
+      - { key: MS_ALERTAS_URL, sync: false }
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_SERVICE_KEY, sync: false }
+      - { key: API_GATEWAY_URL, sync: false }
+
+  - type: web
+    name: bicisafe-ms-alertas
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: services/ms-alertas/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeploy: false
+    envVars:
+      - { key: DB_URL, sync: false }
+      - { key: DB_USERNAME, value: ms_alertas }
+      - { key: DB_PASSWORD, sync: false }
+      - { key: JWT_EMISOR, value: bicisafe-lima }
+      - { key: JWT_CLAVE_PUBLICA, sync: false }
+      - { key: MAIL_USERNAME, sync: false }
+      - { key: MAIL_PASSWORD, sync: false }
+      - { key: MAIL_FROM, sync: false }

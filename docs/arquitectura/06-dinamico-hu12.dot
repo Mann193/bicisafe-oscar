@@ -1,0 +1,25 @@
+// Figura 6 del DAS: diagrama dinámico de la confirmación de un incidente (HU-12).
+digraph dinamico {
+  graph [fontname="Helvetica", fontsize=11, rankdir=TB, nodesep=0.6, ranksep=0.8, labelloc=t];
+  node  [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled", fontcolor=white, color="#3C7FC0", width=2.4];
+  edge  [fontname="Helvetica", fontsize=9, color="#707070", fontcolor="#505050"];
+  rankdir=LR;
+  label="Confirmar un incidente (HU-12) - Diagrama dinámico";
+  ciclista [label="Ciclista", fillcolor="#08427B"];
+  spa      [label="SPA", fillcolor="#438DD5"];
+  gw       [label="API Gateway", fillcolor="#438DD5"];
+  inc      [label="ms-incidentes\nIncidenteController →\nIncidenteServiceImpl", fillcolor="#438DD5"];
+  bdi      [label="Esquema incidentes", fillcolor="#438DD5", shape=cylinder];
+  pub      [label="PublicadorEventos", fillcolor="#85BBF0", fontcolor=black];
+  ale      [label="ms-alertas", fillcolor="#438DD5"];
+  bda      [label="Esquema alertas", fillcolor="#438DD5", shape=cylinder];
+  gmail    [label="Gmail SMTP", fillcolor="#999999"];
+  ciclista -> spa [label="1. Pulsa «Confirmar»"];
+  spa -> gw [label="2. POST /api/v1/incidentes/{id}/votos + JWT"];
+  gw -> inc [label="3. Valida firma, vigencia y rol;\nreenvía con ID de correlación"];
+  inc -> bdi [label="4-5. Revalida el token; guarda el voto\n(restricción única)"];
+  inc -> bdi [label="6. Umbral alcanzado: Confirmado +\nIncidenteConfirmado en la outbox\n(misma transacción)"];
+  pub -> ale [label="7. POST /eventos + token de servicio\n(202; reintenta si no responde)"];
+  ale -> bda [label="8. ST_DWithin: rutas a 500 m o menos"];
+  ale -> gmail [label="9. Un correo por ruta afectada"];
+}

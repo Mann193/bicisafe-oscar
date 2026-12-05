@@ -1,0 +1,209 @@
+# Contrato OpenAPI de ms-rutas (Tabla 13 del DAS). Lo verifica ContratoApiTest en cada build.
+openapi: 3.1.0
+info:
+  title: BiciSafe Lima - ms-rutas
+  version: v1
+  description: 'E2 Planificación de rutas. Prefijo en el gateway: /api/v1/rutas.'
+paths:
+  /api/v1/rutas:
+    get:
+      tags:
+      - ruta-controller
+      operationId: calcular
+      parameters:
+      - name: latOrigen
+        in: query
+        required: true
+        schema:
+          type: number
+          format: double
+          maximum: 90.0
+          minimum: -90.0
+      - name: lngOrigen
+        in: query
+        required: true
+        schema:
+          type: number
+          format: double
+          maximum: 180.0
+          minimum: -180.0
+      - name: latDestino
+        in: query
+        required: true
+        schema:
+          type: number
+          format: double
+          maximum: 90.0
+          minimum: -90.0
+      - name: lngDestino
+        in: query
+        required: true
+        schema:
+          type: number
+          format: double
+          maximum: 180.0
+          minimum: -180.0
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RutaResponse'
+  /api/v1/rutas/lugares:
+    get:
+      tags:
+      - ruta-controller
+      operationId: buscarLugares
+      parameters:
+      - name: texto
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LugarResponse'
+  /api/v1/rutas/lugares/inverso:
+    get:
+      tags:
+      - ruta-controller
+      operationId: lugarEn
+      parameters:
+      - name: lat
+        in: query
+        required: true
+        schema:
+          type: number
+          format: double
+      - name: lng
+        in: query
+        required: true
+        schema:
+          type: number
+          format: double
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/LugarResponse'
+components:
+  schemas:
+    Categoria:
+      type: object
+      properties:
+        codigo:
+          type: string
+        nombre:
+          type: string
+        icono:
+          type: string
+    IncidenteCercano:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        categoria:
+          $ref: '#/components/schemas/Categoria'
+        titulo:
+          type: string
+        descripcion:
+          type: string
+        ubicacionTexto:
+          type: string
+        latitud:
+          type: number
+          format: double
+        longitud:
+          type: number
+          format: double
+        fotoUrl:
+          type: string
+        estado:
+          type: string
+        confirmaciones:
+          type: integer
+          format: int32
+        votosRequeridos:
+          type: integer
+          format: int32
+        antiguedadMinutos:
+          type: integer
+          format: int64
+        minutosRestantes:
+          type: integer
+          format: int64
+        fechaCreacion:
+          type: string
+          format: date-time
+    PuntoElevacion:
+      type: object
+      properties:
+        distanciaKm:
+          type: number
+          format: double
+        elevacionMetros:
+          type: number
+          format: double
+        latitud:
+          type: number
+          format: double
+        longitud:
+          type: number
+          format: double
+    RutaResponse:
+      type: object
+      properties:
+        distanciaKm:
+          type: number
+          format: double
+        duracionMin:
+          type: integer
+          format: int64
+        puntoRecorrido:
+          type: array
+          items:
+            type: array
+            items:
+              type: number
+              format: double
+        elevacionGanadaMetros:
+          type: number
+          format: double
+        elevacionPerdidaMetros:
+          type: number
+          format: double
+        perfilElevacion:
+          type: array
+          items:
+            $ref: '#/components/schemas/PuntoElevacion'
+        incidentes:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncidenteCercano'
+        incidentesDisponibles:
+          type: boolean
+        aviso:
+          type: string
+    LugarResponse:
+      type: object
+      properties:
+        nombre:
+          type: string
+        distrito:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double

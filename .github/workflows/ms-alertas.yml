@@ -1,0 +1,31 @@
+# Pipeline de ms-alertas: solo se ejecuta si cambia el servicio, la biblioteca común, el POM padre o su contrato.
+name: ms-alertas
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - "services/ms-alertas/**"
+      - "libs/**"
+      - "pom.xml"
+      - "docs/api/ms-alertas.yaml"
+      - ".github/workflows/ms-alertas.yml"
+      - ".github/workflows/_servicio-java.yml"
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - "services/ms-alertas/**"
+      - "libs/**"
+      - "pom.xml"
+      - "docs/api/ms-alertas.yaml"
+      - ".github/workflows/ms-alertas.yml"
+      - ".github/workflows/_servicio-java.yml"
+  workflow_dispatch:
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/_servicio-java.yml
+    with:
+      servicio: ms-alertas
+      usa-base-de-datos: true
+      secreto-despliegue: RENDER_DEPLOY_HOOK_MS_ALERTAS
+    secrets: inherit

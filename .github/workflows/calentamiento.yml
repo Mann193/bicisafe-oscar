@@ -1,0 +1,25 @@
+# Flujo de calentamiento (4.3.9.1): despierta los cinco servicios de Render unos minutos
+# antes de una demostración. El programa semanal mantiene activo el proyecto de Supabase (R3),
+# porque ms-usuarios, ms-incidentes y ms-alertas consultan la base al responder /actuator/health.
+name: calentamiento
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 14 * * 1"   # lunes 09:17 (hora de Lima)
+
+jobs:
+  despertar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Llamar a /actuator/health de cada servicio
+        env:
+          URLS: >-
+            ${{ vars.URL_GATEWAY }} ${{ vars.URL_MS_USUARIOS }} ${{ vars.URL_MS_RUTAS }}
+            ${{ vars.URL_MS_INCIDENTES }} ${{ vars.URL_MS_ALERTAS }}
+        run: |
+          for url in $URLS; do
+            for intento in 1 2 3 4 5 6; do
+              if curl -fsS --max-time 90 "$url/actuator/health"; then echo " <- $url"; break; fi
+              echo "Esperando a $url (intento $intento)"; sleep 20
+            done
+          done

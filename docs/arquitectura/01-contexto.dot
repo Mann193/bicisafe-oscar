@@ -1,0 +1,21 @@
+// Figura 1 del DAS: diagrama de contexto (C4, nivel 1). Generar: dot -Tsvg 01-contexto.dot -o 01-contexto.svg
+digraph contexto {
+  graph [fontname="Helvetica", fontsize=11, rankdir=TB, nodesep=0.6, ranksep=0.8, labelloc=t];
+  node  [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled", fontcolor=white, color="#3C7FC0", width=2.4];
+  edge  [fontname="Helvetica", fontsize=9, color="#707070", fontcolor="#505050"];
+  label="BiciSafe Lima - Contexto del sistema (C4 nivel 1)";
+  visitante  [label="Visitante\n[Persona]\nConsulta el mapa y calcula rutas", fillcolor="#08427B", shape=box];
+  ciclista   [label="Ciclista registrado\n[Persona]\nPlanifica, reporta, valida,\nguarda rutas y recibe alertas", fillcolor="#08427B"];
+  admin      [label="Administrador técnico\n[Persona]\nUmbrales, categorías y estadísticas", fillcolor="#08427B"];
+  bicisafe   [label="BiciSafe Lima\n[Sistema de software]\nRutas seguras y alertas para ciclistas", fillcolor="#1168BD", width=3.2, height=1];
+  ors        [label="OpenRouteService\n[Sistema externo]\nRutas en bicicleta, elevación\ny geocodificación", fillcolor="#999999"];
+  osm        [label="OpenStreetMap\n[Sistema externo]\nTeselas del mapa base", fillcolor="#999999"];
+  gmail      [label="Gmail SMTP\n[Sistema externo]\nEnvío de correos", fillcolor="#999999"];
+  visitante -> bicisafe [label="Consulta mapa y rutas\n[HTTPS]"];
+  ciclista  -> bicisafe [label="Usa\n[HTTPS]"];
+  admin     -> bicisafe [label="Administra\n[HTTPS]"];
+  bicisafe  -> ors      [label="Pide rutas, elevación\ny coordenadas [HTTPS/JSON]"];
+  bicisafe  -> osm      [label="Carga teselas\n(desde el navegador) [HTTPS]"];
+  bicisafe  -> gmail    [label="Envía correos\n[SMTP STARTTLS]"];
+  gmail     -> ciclista [label="Entrega verificación,\nrecuperación y alertas", style=dashed];
+}

@@ -1,0 +1,31 @@
+# Pipeline de gateway: solo se ejecuta si cambia el servicio, la biblioteca común, el POM padre o su contrato.
+name: gateway
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - "services/gateway/**"
+      - "libs/**"
+      - "pom.xml"
+      - "docs/api/gateway.yaml"
+      - ".github/workflows/gateway.yml"
+      - ".github/workflows/_servicio-java.yml"
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - "services/gateway/**"
+      - "libs/**"
+      - "pom.xml"
+      - "docs/api/gateway.yaml"
+      - ".github/workflows/gateway.yml"
+      - ".github/workflows/_servicio-java.yml"
+  workflow_dispatch:
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/_servicio-java.yml
+    with:
+      servicio: gateway
+      usa-base-de-datos: false
+      secreto-despliegue: RENDER_DEPLOY_HOOK_GATEWAY
+    secrets: inherit

@@ -1,0 +1,31 @@
+# Pipeline de ms-incidentes: solo se ejecuta si cambia el servicio, la biblioteca común, el POM padre o su contrato.
+name: ms-incidentes
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - "services/ms-incidentes/**"
+      - "libs/**"
+      - "pom.xml"
+      - "docs/api/ms-incidentes.yaml"
+      - ".github/workflows/ms-incidentes.yml"
+      - ".github/workflows/_servicio-java.yml"
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - "services/ms-incidentes/**"
+      - "libs/**"
+      - "pom.xml"
+      - "docs/api/ms-incidentes.yaml"
+      - ".github/workflows/ms-incidentes.yml"
+      - ".github/workflows/_servicio-java.yml"
+  workflow_dispatch:
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/_servicio-java.yml
+    with:
+      servicio: ms-incidentes
+      usa-base-de-datos: true
+      secreto-despliegue: RENDER_DEPLOY_HOOK_MS_INCIDENTES
+    secrets: inherit
