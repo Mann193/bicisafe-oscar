@@ -21,7 +21,7 @@ describe('buscarLugares', () => {
     const resultado = await buscarLugares('Parque Kennedy');
 
     expect(peticionSpy).toHaveBeenCalledWith({
-      path: '/api/lugares?texto=Parque%20Kennedy'
+      path: '/api/v1/rutas/lugares?texto=Parque%20Kennedy'
     });
     expect(resultado).toEqual(lugaresMock);
   });

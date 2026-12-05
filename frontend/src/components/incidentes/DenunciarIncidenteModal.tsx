@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { denunciarIncidenteApi } from '../../services/incidenteService';
 import { Incident } from '../../types';
+import { useSesion } from '../../hooks/useSesion';
 
 interface DenunciarIncidenteModalProps {
   isOpen: boolean;
@@ -17,7 +18,8 @@ export const DenunciarIncidenteModal: React.FC<DenunciarIncidenteModalProps> = (
   onClose,
   onSuccess,
 }) => {
-  const [motivo, setMotivo] = useState<'FALSO' | 'DUPLICADO' | 'INEXISTENTE' | 'OTRO'>('FALSO');
+  const { token } = useSesion();
+  const [motivo, setMotivo] = useState<'FALSO' | 'DUPLICADO' | 'OFENSIVO' | 'OTRO'>('FALSO');
   const [comentario, setComentario] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +31,8 @@ export const DenunciarIncidenteModal: React.FC<DenunciarIncidenteModalProps> = (
     setError(null);
     setEnviando(true);
     try {
-      const updated = await denunciarIncidenteApi(incidenteId, motivo, comentario.trim() || undefined);
+      if (!token) throw new Error('Inicia sesión para reportar un incidente.');
+      const updated = await denunciarIncidenteApi(incidenteId, motivo, comentario.trim() || undefined, token);
       onSuccess(updated);
       onClose();
     } catch (err: any) {
@@ -75,7 +78,7 @@ export const DenunciarIncidenteModal: React.FC<DenunciarIncidenteModalProps> = (
               Motivo
             </label>
             <div className="grid grid-cols-2 gap-2">
-              {(['FALSO', 'DUPLICADO', 'INEXISTENTE', 'OTRO'] as const).map((m) => (
+              {(['FALSO', 'DUPLICADO', 'OFENSIVO', 'OTRO'] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
@@ -86,7 +89,7 @@ export const DenunciarIncidenteModal: React.FC<DenunciarIncidenteModalProps> = (
                       : 'bg-surface-container-low border-transparent text-on-surface-variant hover:bg-surface-container'
                   }`}
                 >
-                  {m === 'FALSO' ? 'Falso' : m === 'DUPLICADO' ? 'Duplicado' : m === 'INEXISTENTE' ? 'Inexistente' : 'Otro'}
+                  {m === 'FALSO' ? 'Falso' : m === 'DUPLICADO' ? 'Duplicado' : m === 'OFENSIVO' ? 'Ofensivo' : 'Otro'}
                 </button>
               ))}
             </div>

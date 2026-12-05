@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Incident, IncidentStatus } from '../../types';
 import DenunciarIncidenteModal from './DenunciarIncidenteModal';
+import { antiguedadTexto } from '../../services/incidenteService';
 
 interface ValidarIncidentesProps {
   incidents: Incident[];
@@ -197,8 +198,8 @@ export const ValidarIncidentes: React.FC<ValidarIncidentesProps> = ({
               {/* Author & Votes Status */}
               <div>
                 <div className="flex items-center justify-between text-[11px] text-on-surface-variant mb-2">
-                  <span>Reportado por: <strong>{item.authorName}</strong></span>
-                  <span className="text-primary font-semibold">Reputación: {item.authorReputation} pts</span>
+                  <span>{item.categoryName}{item.district ? ` · ${item.district}` : ''}</span>
+                  <span>{item.isMine ? 'Tu reporte' : `Reportado ${antiguedadTexto(item.ageMinutes)}`}</span>
                 </div>
 
                 {/* Consensus Progress Bar & Telemetry */}
@@ -206,25 +207,30 @@ export const ValidarIncidentes: React.FC<ValidarIncidentesProps> = ({
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-on-surface">Validaciones</span>
                     <span className="font-bold text-primary">
-                      {item.votesConfirm} / 3
+                      {item.votesConfirm} / {item.requiredVotes}
                     </span>
                   </div>
                   <div className="w-full bg-surface-container-highest rounded-full h-1.5 overflow-hidden">
                     <div
                       className="bg-primary h-full transition-all duration-300"
-                      style={{ width: `${Math.min(100, (item.votesConfirm / 3) * 100)}%` }}
+                      style={{ width: `${Math.min(100, (item.votesConfirm / item.requiredVotes) * 100)}%` }}
                     ></div>
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-outline pt-0.5">
-                    <span>Falso: <strong className="text-error">{item.reportsFake || 0}/3</strong></span>
-                    <span>Resuelto: <strong className="text-secondary">{item.votesReject || 0}/3</strong></span>
+                    <span>Ya no existe: <strong className="text-secondary">{item.votesReject || 0}</strong></span>
+                    <span>Vence en {item.expiresInMinutes} min</span>
                   </div>
                 </div>
 
                 {/* Actions (User Story 6 & 7) */}
                 {item.status !== 'RESOLVED' && (
                   <div className="flex items-center gap-2 pt-1">
-                    {votedIncidentIds[item.id] ? (
+                    {item.isMine ? (
+                      <div className="flex-1 h-9 px-3 rounded-full bg-surface-container text-outline text-xs font-semibold flex items-center justify-center gap-1.5">
+                        <span className="material-symbols-outlined text-[16px]">person</span>
+                        <span>Tu reporte</span>
+                      </div>
+                    ) : votedIncidentIds[item.id] ? (
                       <div className="flex-1 h-9 px-3 rounded-full bg-surface-container text-outline text-xs font-semibold flex items-center justify-center gap-1.5">
                         <span className="material-symbols-outlined text-[16px]">check</span>
                         <span>Votado ({votedIncidentIds[item.id] === 'CONFIRM' ? 'Confirmado' : 'Resuelto'})</span>
@@ -249,6 +255,7 @@ export const ValidarIncidentes: React.FC<ValidarIncidentesProps> = ({
                       </>
                     )}
 
+                    {!item.isMine && !item.reportedByMe && (
                     <button
                       type="button"
                       onClick={() => {
@@ -260,6 +267,7 @@ export const ValidarIncidentes: React.FC<ValidarIncidentesProps> = ({
                     >
                       <span className="material-symbols-outlined text-[16px]">flag</span>
                     </button>
+                    )}
                   </div>
                 )}
               </div>

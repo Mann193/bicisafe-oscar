@@ -20,6 +20,7 @@ const mockSesion = {
 
 vi.mock('../services/api', () => ({
   peticionApi: vi.fn(),
+  peticionMultipart: vi.fn(),
   ApiError: class ApiError extends Error {},
 }));
 
@@ -32,50 +33,58 @@ vi.mock('../hooks/useSesion', () => ({
 }));
 
 describe('Perfil (HU-04)', () => {
-  const mockBackendResponse = {
+  // La SPA compone el perfil: ms-usuarios (/api/v1/usuarios/me) + ms-incidentes (/api/v1/incidentes/mios)
+  const usuarioBackend = {
     id: 'usr-1',
     correo: 'pedro@correo.com',
     nombre: 'Pedro Ciclista',
     rol: 'CICLISTA',
-    reputacion: 25,
-    totalReportes: 1,
+    estado: 'ACTIVO',
+    reputacion: 18,
     fechaRegistro: '2026-11-20T10:00:00Z',
-    historialReportes: [
-      {
-        id: 'inc-100',
-        categoria: 'BACHE',
-        titulo: 'Bache peligroso en ciclo vía',
-        descripcion: 'Hondo',
-        ubicacionTexto: 'Av. Revolución con Central',
-        latitud: -12.2,
-        longitud: -76.9,
-        votosConfirmar: 3,
-        votosRechazar: 0,
-        votosRequeridos: 3,
-        estado: 'CONFIRMADO',
-        autorNombre: 'Pedro Ciclista',
-        autorReputacion: 25,
-        fechaCreacion: '2026-11-20T10:00:00Z',
-        minutosRestantes: 50,
-      },
-    ],
+  };
+  const reportesBackend = [
+    {
+      id: 'inc-100',
+      categoria: { codigo: 'BACHE', nombre: 'Bache' },
+      titulo: 'Bache peligroso en ciclo vía',
+      descripcion: 'Hondo',
+      ubicacionTexto: 'Av. Revolución con Central',
+      latitud: -12.2,
+      longitud: -76.9,
+      confirmaciones: 3,
+      votosRequeridos: 3,
+      estado: 'CONFIRMADO',
+      fechaCreacion: '2026-11-20T10:00:00Z',
+      minutosRestantes: 50,
+      esMio: true,
+    },
+  ];
+
+  const responder = ({ path }: { path: string }) => {
+    if (path === '/api/v1/usuarios/me') return Promise.resolve(usuarioBackend);
+    if (path === '/api/v1/incidentes/mios') return Promise.resolve(reportesBackend);
+    if (path === '/api/v1/rutas-guardadas') return Promise.resolve([]);
+    return Promise.reject(new Error('ruta inesperada ' + path));
   };
 
   beforeEach(() => {
-    vi.restoreAllMocks();
+    vi.mocked(apiModule.peticionApi).mockReset();
   });
 
-  it('mapea correctamente los campos del backend (titulo → title, estado → status) en obtenerPerfilCompleto', async () => {
-    vi.mocked(apiModule.peticionApi).mockResolvedValue(mockBackendResponse as any);
+  it('compone el perfil con ms-usuarios y el historial de ms-incidentes', async () => {
+    vi.mocked(apiModule.peticionApi).mockImplementation(responder as any);
 
     const perfil = await authService.obtenerPerfilCompleto('test-token');
+    expect(perfil.reputacion).toBe(18);
+    expect(perfil.totalReportes).toBe(1);
     expect(perfil.historialReportes[0].title).toBe('Bache peligroso en ciclo vía');
     expect(perfil.historialReportes[0].locationName).toBe('Av. Revolución con Central');
     expect(perfil.historialReportes[0].status).toBe('CONFIRMED');
   });
 
-  it('renderiza correctamente el perfil y los reportes mapeados en pantalla', async () => {
-    vi.mocked(apiModule.peticionApi).mockResolvedValue(mockBackendResponse as any);
+  it('renderiza el perfil, la reputación y los reportes', async () => {
+    vi.mocked(apiModule.peticionApi).mockImplementation(responder as any);
 
     render(
       <Perfil
@@ -87,7 +96,7 @@ describe('Perfil (HU-04)', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Pedro Ciclista')).toBeInTheDocument();
-      expect(screen.getByText('25')).toBeInTheDocument();
+      expect(screen.getByText('18')).toBeInTheDocument();
     });
 
     expect(screen.getByText('Bache peligroso en ciclo vía')).toBeInTheDocument();

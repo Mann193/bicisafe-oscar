@@ -3,7 +3,7 @@ import React from 'react';
 interface NavbarProps {
   currentTab: string;
   onSelectTab: (tab: string) => void;
-  usuario?: { correo: string | null; nombre: string | null } | null;
+  usuario?: { correo: string | null; nombre: string | null; rol?: string | null } | null;
   userEmail?: string | null;
   onLogout: () => void;
 }
@@ -61,6 +61,21 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onSelectTab, usuario
 
           {emailAMostrar ? (
             <div className="flex items-center gap-2">
+              {usuario?.rol === 'ADMIN' && (
+                <button
+                  type="button"
+                  onClick={() => onSelectTab('admin')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                    currentTab === 'admin'
+                      ? 'bg-primary text-on-primary'
+                      : 'bg-surface-container hover:bg-surface-container-high text-on-surface'
+                  }`}
+                  title="Panel de administración"
+                >
+                  <span className="material-symbols-outlined text-[16px]">admin_panel_settings</span>
+                  <span className="hidden sm:inline">Administración</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onSelectTab('perfil')}

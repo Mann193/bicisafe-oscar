@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, CircleMarker, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { Incident, CycleWay } from '../../types';
+import { Incident, CycleWay, IncidentStatus } from '../../types';
+import { antiguedadTexto } from '../../services/incidenteService';
 import { RutaPlanificada } from '../../types/rutas';
 
 interface MapaInteractivoProps {
@@ -19,7 +20,18 @@ interface MapaInteractivoProps {
   onRecenterGPS?: () => void;
   isPickingLocation?: boolean;
   votedIncidentIds?: Record<string, 'CONFIRM' | 'RESOLVE'>;
+  /** HU-08: punto del perfil de elevación bajo el cursor. */
+  highlightPoint?: [number, number] | null;
 }
+
+const ETIQUETA_ESTADO: Record<IncidentStatus, string> = {
+  PENDING: 'Pendiente',
+  DISPUTED: 'En disputa',
+  CONFIRMED: 'Confirmado',
+  INVALID: 'Inválido',
+  RESOLVED: 'Resuelto',
+  EXPIRED: 'Expirado',
+};
 
 // Custom DivIcons matching Stitch design
 const createUserIcon = () =>
@@ -37,7 +49,7 @@ const createUserIcon = () =>
     iconAnchor: [12, 12]
   });
 
-const createIncidentIcon = (category: string, status: string) => {
+const createIncidentIcon = (category: string, status: string, label: string) => {
   let bgColor = 'bg-amber-500';
   let iconName = 'warning';
 
@@ -56,16 +68,18 @@ const createIncidentIcon = (category: string, status: string) => {
   }
 
   const isDisputed = status === 'DISPUTED';
+  // HU-10: no confirmado semitransparente, confirmado sólido.
+  const opacity = status === 'CONFIRMED' ? 'opacity-100' : 'opacity-60';
 
   return L.divIcon({
     className: 'custom-pin',
     html: `
-      <div class="relative group cursor-pointer -translate-x-1/2 -translate-y-1/2 transition-transform hover:scale-110">
+      <div class="relative group cursor-pointer -translate-x-1/2 -translate-y-1/2 transition-transform hover:scale-110 ${opacity}">
         <div class="flex items-center gap-1.5 ${isDisputed ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-white text-slate-800'} px-2.5 py-1 rounded-full shadow-md border border-slate-100">
           <div class="w-5 h-5 rounded-full ${bgColor} text-white flex items-center justify-center text-[12px] font-bold">
             <span class="material-symbols-outlined text-[13px] leading-none">${iconName}</span>
           </div>
-          <span class="font-sans text-[11px] font-semibold pr-1 capitalize whitespace-nowrap">${category}</span>
+          <span class="font-sans text-[11px] font-semibold pr-1 whitespace-nowrap">${label}</span>
         </div>
       </div>
     `,
@@ -148,9 +162,14 @@ export const MapaInteractivo: React.FC<MapaInteractivoProps> = ({
   onSelectMapLocation,
   onRecenterGPS,
   isPickingLocation,
-  votedIncidentIds = {}
+  votedIncidentIds = {},
+  highlightPoint
 }) => {
   const [filterCategory, setFilterCategory] = useState<'todo' | 'ruta'>('todo');
+  // HU-10: filtros por categoría y por estado
+  const [filtroCategoria, setFiltroCategoria] = useState<string>('todas');
+  const [filtroEstado, setFiltroEstado] = useState<'todos' | IncidentStatus>('todos');
+  const categoriasEnMapa = Array.from(new Map(incidents.map(i => [i.category, i.categoryName])).entries());
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(null);
   const [mapInstance, setMapInstance] = useState<L.Map | null>(null);
 
@@ -159,16 +178,14 @@ export const MapaInteractivo: React.FC<MapaInteractivoProps> = ({
     if (inc.status === 'EXPIRED' || inc.status === 'RESOLVED' || inc.status === 'INVALID') {
       return false;
     }
-    if (filterCategory === 'ruta') {
-      if (routeIncidents) {
-        return routeIncidents.some(r => r.id === inc.id);
-      }
-      if (plannedRoute && plannedRoute.puntos.length > 0) {
-        return plannedRoute.puntos.some(([lat, lng]) => {
-          return Math.abs(lat - inc.lat) < 0.0015 && Math.abs(lng - inc.lng) < 0.0015;
-        });
-      }
+    if (filtroCategoria !== 'todas' && inc.category !== filtroCategoria) {
       return false;
+    }
+    if (filtroEstado !== 'todos' && inc.status !== filtroEstado) {
+      return false;
+    }
+    if (filterCategory === 'ruta') {
+      return Boolean(routeIncidents && routeIncidents.some(r => r.id === inc.id));
     }
     return true;
   });
@@ -235,6 +252,31 @@ export const MapaInteractivo: React.FC<MapaInteractivoProps> = ({
             </span>
           </button>
         )}
+
+        <label className="sr-only" htmlFor="filtro-categoria">Filtrar por categoría</label>
+        <select
+          id="filtro-categoria"
+          value={filtroCategoria}
+          onChange={(e) => setFiltroCategoria(e.target.value)}
+          className="shrink-0 h-8 px-2 rounded-full text-xs bg-surface-container-lowest/95 text-on-surface-variant shadow-sm border border-outline-variant/30 cursor-pointer"
+        >
+          <option value="todas">Todas las categorías</option>
+          {categoriasEnMapa.map(([codigo, nombre]) => (
+            <option key={codigo} value={codigo}>{nombre}</option>
+          ))}
+        </select>
+        <label className="sr-only" htmlFor="filtro-estado">Filtrar por estado</label>
+        <select
+          id="filtro-estado"
+          value={filtroEstado}
+          onChange={(e) => setFiltroEstado(e.target.value as 'todos' | IncidentStatus)}
+          className="shrink-0 h-8 px-2 rounded-full text-xs bg-surface-container-lowest/95 text-on-surface-variant shadow-sm border border-outline-variant/30 cursor-pointer"
+        >
+          <option value="todos">Todos los estados</option>
+          <option value="PENDING">Pendiente</option>
+          <option value="DISPUTED">En disputa</option>
+          <option value="CONFIRMED">Confirmado</option>
+        </select>
 
         {/* GPS Accuracy Indicator Badge */}
         {accuracy !== null && (
@@ -432,7 +474,7 @@ export const MapaInteractivo: React.FC<MapaInteractivoProps> = ({
           <Marker
             key={inc.id}
             position={[inc.lat, inc.lng]}
-            icon={createIncidentIcon(inc.category, inc.status)}
+            icon={createIncidentIcon(inc.category, inc.status, inc.categoryName)}
             eventHandlers={{
               click: () => setSelectedIncident(inc)
             }}
@@ -440,7 +482,7 @@ export const MapaInteractivo: React.FC<MapaInteractivoProps> = ({
             <Popup>
               <div className="p-1 max-w-[220px]">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-red-600 block mb-0.5">
-                  {inc.category}
+                  {inc.categoryName} · {ETIQUETA_ESTADO[inc.status]}
                 </span>
                 <p className="font-bold text-xs text-slate-900 leading-tight mb-1">{inc.title}</p>
                 <p className="text-[11px] text-slate-600 mb-1 line-clamp-2">{inc.description}</p>
@@ -449,6 +491,12 @@ export const MapaInteractivo: React.FC<MapaInteractivoProps> = ({
             </Popup>
           </Marker>
         ))}
+
+        {/* HU-08: punto resaltado desde el perfil de elevación */}
+        {highlightPoint && (
+          <CircleMarker center={highlightPoint} radius={7}
+            pathOptions={{ color: '#ffffff', weight: 3, fillColor: '#006948', fillOpacity: 1 }} />
+        )}
       </MapContainer>
 
       {/* Floating Bottom Drawer for Selected Incident (Stitch Style) */}
@@ -458,7 +506,10 @@ export const MapaInteractivo: React.FC<MapaInteractivoProps> = ({
             <div>
               <div className="flex items-center gap-1.5 mb-1">
                 <span className="px-2 py-0.5 rounded-full bg-surface-container text-primary text-[10px] uppercase font-bold tracking-wider">
-                  {selectedIncident.category}
+                  {selectedIncident.categoryName}
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-surface-container text-[10px] font-bold">
+                  {ETIQUETA_ESTADO[selectedIncident.status]}
                 </span>
                 <span className="text-xs text-on-surface-variant font-medium">
                   {selectedIncident.locationName}
@@ -476,9 +527,17 @@ export const MapaInteractivo: React.FC<MapaInteractivoProps> = ({
             </button>
           </div>
 
-          <p className="text-xs text-on-surface-variant mb-3 line-clamp-2">
+          <p className="text-xs text-on-surface-variant mb-1 line-clamp-2">
             {selectedIncident.description}
           </p>
+          <p className="text-[11px] text-outline mb-3">
+            Reportado {antiguedadTexto(selectedIncident.ageMinutes)}
+            {selectedIncident.votesReject > 0 && ` · ${selectedIncident.votesReject} dicen que ya no existe`}
+          </p>
+          {selectedIncident.imageUrl && (
+            <img src={selectedIncident.imageUrl} alt={`Foto: ${selectedIncident.title}`}
+              className="w-full max-h-40 object-cover rounded-xl mb-3 border border-outline-variant/30" />
+          )}
 
           {/* Voting progress */}
           <div className="p-2.5 bg-surface-container-low rounded-xl mb-3">
@@ -501,7 +560,12 @@ export const MapaInteractivo: React.FC<MapaInteractivoProps> = ({
 
           {/* Actions: Confirmar o Desmentir / Resuelto */}
           <div className="flex items-center gap-2">
-            {votedIncidentIds[selectedIncident.id] ? (
+            {selectedIncident.isMine ? (
+              <div className="flex-1 h-9 px-3 rounded-full bg-surface-container text-outline text-xs font-semibold flex items-center justify-center gap-1.5">
+                <span className="material-symbols-outlined text-[16px]">person</span>
+                <span>Tu reporte (ya cuenta con tu confirmación)</span>
+              </div>
+            ) : votedIncidentIds[selectedIncident.id] ? (
               <div className="flex-1 h-9 px-3 rounded-full bg-surface-container text-outline text-xs font-semibold flex items-center justify-center gap-1.5">
                 <span className="material-symbols-outlined text-[16px]">check</span>
                 <span>Votado ({votedIncidentIds[selectedIncident.id] === 'CONFIRM' ? 'Confirmado' : 'Resuelto'})</span>

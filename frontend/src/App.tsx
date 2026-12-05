@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Navbar from './components/layout/Navbar';
 import BottomNav from './components/layout/BottomNav';
 import MapaInteractivo from './components/mapa/MapaInteractivo';
@@ -11,20 +11,20 @@ import VerificarCorreo from './pages/VerificarCorreo';
 import RecuperarPassword from './pages/RecuperarPassword';
 import RestablecerPassword from './pages/RestablecerPassword';
 import Perfil from './pages/Perfil';
+import PanelAdmin from './pages/PanelAdmin';
 import {
   fetchIncidentesActivos,
-  fetchTodosIncidentes,
   reportarIncidenteApi,
-  confirmarIncidenteApi,
-  resolverIncidenteApi
+  votarIncidenteApi,
+  NuevoReporte
 } from './services/incidenteService';
 import { CYCLEWAYS_LIMA } from './services/mockData';
 import useGeolocalizacion from './hooks/useGeolocalizacion';
 import { ProveedorSesion, useSesion } from './context/SesionContext';
-import { Incident } from './types';
+import { Incident, TipoVoto } from './types';
 import { RutaPlanificada } from './types/rutas';
 
-type Vista = 'mapa' | 'validar' | 'reportar' | 'login' | 'registro' | 'verificar' | 'recuperar' | 'restablecer' | 'perfil';
+type Vista = 'mapa' | 'validar' | 'reportar' | 'login' | 'registro' | 'verificar' | 'recuperar' | 'restablecer' | 'perfil' | 'admin';
 
 interface ContenidoAppProps {
   tokenVerificacion: string | null;
@@ -51,43 +51,16 @@ const ContenidoApp: React.FC<ContenidoAppProps> = ({ tokenVerificacion, tokenRes
   const [pickedCoords, setPickedCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [reputationScore, setReputationScore] = useState(usuario?.reputacion ?? 15);
   const [notification, setNotification] = useState<string | null>(null);
-  const [votedIncidentIds, setVotedIncidentIds] = useState<Record<string, 'CONFIRM' | 'RESOLVE'>>(() => {
-    if (!usuario?.id) return {};
-    try {
-      const guardados = localStorage.getItem(`bicisafe_votos_${usuario.id}`);
-      return guardados ? JSON.parse(guardados) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [puntoElevacion, setPuntoElevacion] = useState<[number, number] | null>(null);
 
-  // Cargar votos locales específicos del usuario cuando cambia la sesión
-  useEffect(() => {
-    if (usuario?.id) {
-      try {
-        const guardados = localStorage.getItem(`bicisafe_votos_${usuario.id}`);
-        setVotedIncidentIds(guardados ? JSON.parse(guardados) : {});
-      } catch {
-        setVotedIncidentIds({});
-      }
-    } else {
-      setVotedIncidentIds({});
-    }
-  }, [usuario?.id]);
-
-  const registrarVotoLocal = (id: string, tipo: 'CONFIRM' | 'RESOLVE') => {
-    setVotedIncidentIds(prev => {
-      const nuevo = { ...prev, [id]: tipo };
-      if (usuario?.id) {
-        try {
-          localStorage.setItem(`bicisafe_votos_${usuario.id}`, JSON.stringify(nuevo));
-        } catch {
-          // ignore
-        }
-      }
-      return nuevo;
+  // El voto de cada usuario lo guarda ms-incidentes (restricción única); la SPA solo lo muestra.
+  const votedIncidentIds = useMemo(() => {
+    const votos: Record<string, 'CONFIRM' | 'RESOLVE'> = {};
+    [...incidents, ...(routeIncidents ?? [])].forEach(i => {
+      if (i.myVote) votos[i.id] = i.myVote === 'CONFIRMAR' ? 'CONFIRM' : 'RESOLVE';
     });
-  };
+    return votos;
+  }, [incidents, routeIncidents]);
 
   // Hook de Geolocalización con alta precisión (GPS / Triangulación satelital)
   const { coords: userCoords, accuracy, isHighAccuracy, obtenerUbicacion: handleGetLocation } = useGeolocalizacion();
@@ -106,103 +79,72 @@ const ContenidoApp: React.FC<ContenidoAppProps> = ({ tokenVerificacion, tokenRes
     }
   }, [usuario]);
 
-  // Carga inicial de incidentes desde el servicio
+  // Incidentes vigentes del mapa (HU-10); con sesión incluyen el voto del usuario.
   const cargarIncidentes = useCallback(async () => {
-    const datos = await fetchIncidentesActivos();
-    setIncidents(datos);
-  }, []);
+    try {
+      setIncidents(await fetchIncidentesActivos(token));
+    } catch (err: any) {
+      showNotification(err.message || 'No se pudieron cargar los incidentes.');
+    }
+  }, [token]);
 
   useEffect(() => {
     cargarIncidentes();
   }, [cargarIncidentes]);
 
-  // Cargar todos los incidentes si se abre la pestaña de validación
   useEffect(() => {
-    if (vista === 'validar') {
-      fetchTodosIncidentes().then(setIncidents);
+    if (vista === 'validar' || vista === 'mapa') {
+      cargarIncidentes();
     }
-  }, [vista]);
+  }, [vista, cargarIncidentes]);
 
-  // HU3: Confirmar incidente (+1 voto / consenso)
-  const handleConfirmIncident = async (id: string) => {
-    if (votedIncidentIds[id]) {
-      showNotification('Ya has votado en este reporte.');
+  /** Reemplaza el incidente con la versión del servidor; si dejó de estar vigente, lo quita. */
+  const actualizarIncidente = (actualizado: Incident) => {
+    const vigente = ['PENDING', 'DISPUTED', 'CONFIRMED'].includes(actualizado.status);
+    const reemplazar = (lista: Incident[]) => vigente
+      ? lista.map(i => (i.id === actualizado.id ? actualizado : i))
+      : lista.filter(i => i.id !== actualizado.id);
+    setIncidents(reemplazar);
+    setRouteIncidents(prev => (prev ? reemplazar(prev) : prev));
+  };
+
+  // HU-12 y HU-13: un voto por usuario e incidente (lo valida ms-incidentes).
+  const votar = async (id: string, tipo: TipoVoto) => {
+    if (!token) {
+      setVista('login');
+      showNotification('Inicia sesión para validar incidentes.');
       return;
     }
     try {
-      await confirmarIncidenteApi(id, token);
-      registrarVotoLocal(id, 'CONFIRM');
-      setIncidents(prev =>
-        prev.map(item => {
-          if (item.id === id) {
-            const newVotes = item.votesConfirm + 1;
-            const fakeVotes = (item.reportsFake || 0) + (item.reportsDuplicate || 0);
-            let newStatus = item.status;
-            if (newVotes >= 3 && fakeVotes >= 3) {
-              if (newVotes > fakeVotes) newStatus = 'CONFIRMED';
-              else if (fakeVotes > newVotes) newStatus = 'INVALID';
-              else newStatus = 'DISPUTED';
-            } else if (newVotes >= 3) {
-              newStatus = 'CONFIRMED';
-            } else if (fakeVotes >= 3) {
-              newStatus = 'INVALID';
-            } else {
-              newStatus = 'PENDING';
-            }
-            return {
-              ...item,
-              votesConfirm: newVotes,
-              status: newStatus
-            };
-          }
-          return item;
-        })
-      );
-      showNotification('Incidente confirmado');
+      const actualizado = await votarIncidenteApi(id, tipo, token);
+      actualizarIncidente(actualizado);
+      if (actualizado.status === 'CONFIRMED' && tipo === 'CONFIRMAR') {
+        showNotification('Incidente confirmado por la comunidad');
+      } else if (actualizado.status === 'RESOLVED') {
+        showNotification('La comunidad marcó el incidente como resuelto');
+      } else {
+        showNotification(tipo === 'CONFIRMAR' ? 'Confirmación registrada' : 'Marca «ya no existe» registrada');
+      }
     } catch (err: any) {
-      showNotification(err.message || 'Error al confirmar');
+      showNotification(err.message || 'No se pudo registrar tu voto');
     }
   };
 
-  // HU4: Marcar incidente como resuelto / ya no existe (requiere 3 votos para aprobar)
-  const handleRejectIncident = async (id: string) => {
-    if (votedIncidentIds[id]) {
-      showNotification('Ya has votado en este reporte.');
-      return;
-    }
-    try {
-      await resolverIncidenteApi(id, token);
-      registrarVotoLocal(id, 'RESOLVE');
-      setIncidents(prev =>
-        prev.map(item => {
-          if (item.id === id) {
-            const newReject = item.votesReject + 1;
-            const isNowResolved = newReject >= 3;
-            return {
-              ...item,
-              votesReject: newReject,
-              status: isNowResolved ? 'RESOLVED' : item.status
-            };
-          }
-          return item;
-        })
-      );
-      showNotification('Voto de resolución registrado');
-    } catch (err: any) {
-      showNotification(err.message || 'Error al resolver');
-    }
-  };
+  const handleConfirmIncident = (id: string) => votar(id, 'CONFIRMAR');
+  const handleRejectIncident = (id: string) => votar(id, 'YA_NO_EXISTE');
 
-  // HU2: Reportar nuevo incidente
-  const handleNewReport = async (newReportData: Omit<Incident, 'id' | 'createdAt'>) => {
+  // HU-11: reportar un incidente (ubicación del mapa o GPS, foto opcional)
+  const handleNewReport = async (reporte: NuevoReporte, foto: Blob | null): Promise<boolean> => {
+    if (!token) return false;
     try {
-      const reportGuardado = await reportarIncidenteApi(newReportData, token);
-      setIncidents(prev => [reportGuardado, ...prev]);
-      registrarVotoLocal(reportGuardado.id, 'CONFIRM');
-      setReputationScore(r => Math.min(20, r + 2));
-      showNotification('Incidente reportado');
+      const guardado = await reportarIncidenteApi(reporte, foto, token);
+      setIncidents(prev => [guardado, ...prev]);
+      setPickedCoords(null);
+      showNotification('Incidente reportado: aparece como Pendiente');
+      return true;
     } catch (err: any) {
       showNotification(err.message || 'Error al reportar');
+      return false;
     }
   };
 
@@ -235,7 +177,6 @@ const ContenidoApp: React.FC<ContenidoAppProps> = ({ tokenVerificacion, tokenRes
 
   const manejarLogout = () => {
     cerrarSesion();
-    setVotedIncidentIds({});
     setVista('mapa');
     showNotification('Sesión cerrada correctamente.');
   };
@@ -257,7 +198,7 @@ const ContenidoApp: React.FC<ContenidoAppProps> = ({ tokenVerificacion, tokenRes
             setVista(tab as Vista);
           }
         }}
-        usuario={{ correo: usuario?.correo ?? null, nombre: usuario?.nombre ?? null }}
+        usuario={{ correo: usuario?.correo ?? null, nombre: usuario?.nombre ?? null, rol: usuario?.rol ?? null }}
         onLogout={manejarLogout}
       />
 
@@ -291,6 +232,7 @@ const ContenidoApp: React.FC<ContenidoAppProps> = ({ tokenVerificacion, tokenRes
               onRecenterGPS={handleGetLocation}
               isPickingLocation={isPickingLocation}
               votedIncidentIds={votedIncidentIds}
+              highlightPoint={puntoElevacion}
             />
 
             {/* Planificador de Ruta (Desktop) */}
@@ -301,6 +243,7 @@ const ContenidoApp: React.FC<ContenidoAppProps> = ({ tokenVerificacion, tokenRes
                 userCoords={userCoords}
                 onUseCurrentLocation={handleGetLocation}
                 onFilterIncidentsOnRoute={setRouteIncidents}
+                onHoverElevation={setPuntoElevacion}
               />
             </div>
 
@@ -326,9 +269,7 @@ const ContenidoApp: React.FC<ContenidoAppProps> = ({ tokenVerificacion, tokenRes
             onRejectIncident={handleRejectIncident}
             reputationScore={reputationScore}
             votedIncidentIds={votedIncidentIds}
-            onIncidentUpdated={(updated) => {
-              setIncidents(prev => prev.map(i => i.id === updated.id ? updated : i));
-            }}
+            onIncidentUpdated={actualizarIncidente}
           />
         )}
 
@@ -369,7 +310,17 @@ const ContenidoApp: React.FC<ContenidoAppProps> = ({ tokenVerificacion, tokenRes
             onVolverAlMapa={() => setVista('mapa')}
             onLogout={manejarLogout}
             showNotification={showNotification}
+            onAbrirRuta={(ruta) => {
+              setPlannedRoute(ruta);
+              setRouteIncidents(null);
+              setVista('mapa');
+            }}
           />
+        )}
+
+        {/* TAB: PANEL DE ADMINISTRACIÓN (E5, solo rol ADMIN) */}
+        {vista === 'admin' && usuario?.rol === 'ADMIN' && (
+          <PanelAdmin showNotification={showNotification} />
         )}
 
         {/* TAB: REGISTRO (HU5) */}
@@ -403,6 +354,8 @@ const ContenidoApp: React.FC<ContenidoAppProps> = ({ tokenVerificacion, tokenRes
           setVista('mapa');
         }}
         pickedCoords={pickedCoords}
+        userCoords={userCoords}
+        onUseCurrentLocation={handleGetLocation}
       />
 
       {/* Mobile Bottom Navigation */}
