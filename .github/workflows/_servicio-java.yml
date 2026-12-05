@@ -47,6 +47,8 @@ jobs:
           BICISAFE_PRUEBAS_BD: ${{ inputs.usa-base-de-datos }}
         # -U y reintento: evita que un fallo momentáneo de Maven Central quede en caché
         run: mvn -B -ntp -U -pl services/${{ inputs.servicio }} -am verify || mvn -B -ntp -U -pl services/${{ inputs.servicio }} -am verify
+      - name: Construir la imagen Docker (la misma que compila Render)
+        run: docker build -q -f services/${{ inputs.servicio }}/Dockerfile -t bicisafe/${{ inputs.servicio }} .
       - name: Reporte de cobertura
         if: always()
         uses: actions/upload-artifact@v4
