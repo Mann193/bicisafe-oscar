@@ -1,0 +1,560 @@
+# Contrato OpenAPI de ms-incidentes (Tabla 13 del DAS). Lo verifica ContratoApiTest en cada build.
+openapi: 3.1.0
+info:
+  title: BiciSafe Lima - ms-incidentes
+  version: v1
+  description: 'E3 Reporte y validación comunitaria + E5 parámetros, categorías y estadísticas. Prefijos en el gateway: /api/v1/incidentes
+    y /api/v1/admin. GET /api/v1/incidentes/cercanos solo para otros servicios (token de servicio).'
+paths:
+  /api/v1/admin/categorias:
+    get:
+      tags:
+      - admin-incidente-controller
+      operationId: listarCategorias
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoriaResponse'
+    post:
+      tags:
+      - admin-incidente-controller
+      operationId: crearCategoria
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoriaRequest'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CategoriaResponse'
+  /api/v1/admin/categorias/{id}:
+    put:
+      tags:
+      - admin-incidente-controller
+      operationId: actualizarCategoria
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoriaRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CategoriaResponse'
+  /api/v1/admin/estadisticas/incidentes:
+    get:
+      tags:
+      - admin-incidente-controller
+      operationId: estadisticas
+      parameters:
+      - name: desde
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: hasta
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/EstadisticasIncidentesResponse'
+  /api/v1/admin/parametros:
+    get:
+      tags:
+      - admin-incidente-controller
+      operationId: listarParametros
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ParametroResponse'
+  /api/v1/admin/parametros/historial:
+    get:
+      tags:
+      - admin-incidente-controller
+      operationId: historial
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CambioParametroResponse'
+  /api/v1/admin/parametros/{clave}:
+    put:
+      tags:
+      - admin-incidente-controller
+      operationId: actualizarParametro
+      parameters:
+      - name: clave
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActualizarParametroRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ParametroResponse'
+  /api/v1/incidentes:
+    get:
+      tags:
+      - incidente-controller
+      operationId: listar
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IncidenteResponse'
+    post:
+      tags:
+      - incidente-controller
+      operationId: reportarConFoto
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                datos:
+                  $ref: '#/components/schemas/IncidenteRequest'
+                foto:
+                  type: string
+                  format: binary
+              required:
+              - datos
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidenteRequest'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/IncidenteResponse'
+  /api/v1/incidentes/categorias:
+    get:
+      tags:
+      - incidente-controller
+      operationId: categorias
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoriaResponse'
+  /api/v1/incidentes/cercanos:
+    get:
+      tags:
+      - incidente-controller
+      operationId: cercanos
+      parameters:
+      - name: ruta
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: radio
+        in: query
+        required: false
+        schema:
+          type: number
+          format: double
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IncidenteResponse'
+  /api/v1/incidentes/fotos/{nombre}:
+    get:
+      tags:
+      - incidente-controller
+      operationId: foto
+      parameters:
+      - name: nombre
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+  /api/v1/incidentes/mios:
+    get:
+      tags:
+      - incidente-controller
+      operationId: mios
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IncidenteResponse'
+  /api/v1/incidentes/{id}:
+    get:
+      tags:
+      - incidente-controller
+      operationId: obtener
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/IncidenteResponse'
+  /api/v1/incidentes/{id}/reportes-abuso:
+    post:
+      tags:
+      - incidente-controller
+      operationId: reportarAbuso
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReporteAbusoRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/IncidenteResponse'
+  /api/v1/incidentes/{id}/votos:
+    post:
+      tags:
+      - incidente-controller
+      operationId: votar
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VotoRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/IncidenteResponse'
+components:
+  schemas:
+    ActualizarParametroRequest:
+      type: object
+      properties:
+        valor:
+          type: integer
+          format: int32
+      required:
+      - valor
+    ParametroResponse:
+      type: object
+      properties:
+        clave:
+          type: string
+        valor:
+          type: integer
+          format: int32
+        descripcion:
+          type: string
+        valorMinimo:
+          type: integer
+          format: int32
+        valorMaximo:
+          type: integer
+          format: int32
+        actualizadoPor:
+          type: string
+          format: uuid
+        fechaActualizacion:
+          type: string
+          format: date-time
+    CategoriaRequest:
+      type: object
+      properties:
+        codigo:
+          type: string
+          minLength: 1
+          pattern: '[A-Z_]{3,30}'
+        nombre:
+          type: string
+          maxLength: 60
+          minLength: 0
+        icono:
+          type: string
+          maxLength: 40
+          minLength: 0
+        vigenciaMinutos:
+          type: integer
+          format: int32
+          maximum: 10080
+          minimum: 15
+        activa:
+          type: boolean
+      required:
+      - codigo
+      - icono
+      - nombre
+    CategoriaResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        codigo:
+          type: string
+        nombre:
+          type: string
+        icono:
+          type: string
+        vigenciaMinutos:
+          type: integer
+          format: int32
+        activa:
+          type: boolean
+    IncidenteRequest:
+      type: object
+      properties:
+        categoria:
+          type: string
+          minLength: 1
+        titulo:
+          type: string
+          maxLength: 120
+          minLength: 0
+        descripcion:
+          type: string
+          maxLength: 120
+          minLength: 0
+        ubicacionTexto:
+          type: string
+          maxLength: 200
+          minLength: 0
+        distrito:
+          type: string
+          maxLength: 80
+          minLength: 0
+        latitud:
+          type: number
+          format: double
+          maximum: -11.55
+          minimum: -12.55
+        longitud:
+          type: number
+          format: double
+          maximum: -76.6
+          minimum: -77.25
+      required:
+      - categoria
+      - descripcion
+      - latitud
+      - longitud
+      - titulo
+      - ubicacionTexto
+    IncidenteResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        categoria:
+          $ref: '#/components/schemas/CategoriaResponse'
+        titulo:
+          type: string
+        descripcion:
+          type: string
+        ubicacionTexto:
+          type: string
+        distrito:
+          type: string
+        latitud:
+          type: number
+          format: double
+        longitud:
+          type: number
+          format: double
+        fotoUrl:
+          type: string
+        estado:
+          type: string
+        confirmaciones:
+          type: integer
+          format: int32
+        marcasYaNoExiste:
+          type: integer
+          format: int32
+        votosRequeridos:
+          type: integer
+          format: int32
+        minutosRestantes:
+          type: integer
+          format: int64
+        antiguedadMinutos:
+          type: integer
+          format: int64
+        fechaCreacion:
+          type: string
+          format: date-time
+        miVoto:
+          type: string
+        reportadoPorMi:
+          type: boolean
+        esMio:
+          type: boolean
+    VotoRequest:
+      type: object
+      properties:
+        tipo:
+          type: string
+          enum:
+          - CONFIRMAR
+          - YA_NO_EXISTE
+      required:
+      - tipo
+    ReporteAbusoRequest:
+      type: object
+      properties:
+        motivo:
+          type: string
+          minLength: 1
+        comentario:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - motivo
+    CambioParametroResponse:
+      type: object
+      properties:
+        clave:
+          type: string
+        valorAnterior:
+          type: integer
+          format: int32
+        valorNuevo:
+          type: integer
+          format: int32
+        usuarioId:
+          type: string
+          format: uuid
+        fecha:
+          type: string
+          format: date-time
+    Conteo:
+      type: object
+      properties:
+        clave:
+          type: string
+        total:
+          type: integer
+          format: int64
+    EstadisticasIncidentesResponse:
+      type: object
+      properties:
+        desde:
+          type: string
+          format: date
+        hasta:
+          type: string
+          format: date
+        total:
+          type: integer
+          format: int64
+        porDistrito:
+          type: array
+          items:
+            $ref: '#/components/schemas/Conteo'
+        porCategoria:
+          type: array
+          items:
+            $ref: '#/components/schemas/Conteo'
+        porEstado:
+          type: array
+          items:
+            $ref: '#/components/schemas/Conteo'

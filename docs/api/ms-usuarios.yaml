@@ -1,0 +1,407 @@
+# Contrato OpenAPI de ms-usuarios (Tabla 13 del DAS). Lo verifica ContratoApiTest en cada build.
+openapi: 3.1.0
+info:
+  title: BiciSafe Lima - ms-usuarios
+  version: v1
+  description: 'E1 Gestión de usuarios y perfiles. Prefijos en el gateway: /api/v1/auth, /api/v1/usuarios, /api/v1/admin/estadisticas/usuarios.
+    POST /eventos solo para otros servicios (token de servicio).'
+paths:
+  /api/v1/admin/estadisticas/usuarios:
+    get:
+      tags:
+      - admin-usuario-controller
+      operationId: estadisticas
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/EstadisticasUsuarios'
+  /api/v1/auth/jwks:
+    get:
+      tags:
+      - auth-controller
+      operationId: jwks
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/auth/login:
+    post:
+      tags:
+      - auth-controller
+      operationId: iniciarSesion
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolicitudLogin'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RespuestaAutenticacion'
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - auth-controller
+      operationId: cerrarSesion
+      parameters:
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RespuestaMensaje'
+  /api/v1/auth/recuperar-password:
+    post:
+      tags:
+      - auth-controller
+      operationId: recuperar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolicitudRecuperarPassword'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RespuestaMensaje'
+  /api/v1/auth/registro:
+    post:
+      tags:
+      - auth-controller
+      operationId: registrar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolicitudRegistro'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RespuestaMensaje'
+  /api/v1/auth/restablecer-password:
+    post:
+      tags:
+      - auth-controller
+      operationId: restablecer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolicitudRestablecerPassword'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RespuestaMensaje'
+  /api/v1/auth/revocados:
+    get:
+      tags:
+      - auth-controller
+      operationId: revocados
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TokenRevocadoResponse'
+  /api/v1/auth/token-servicio:
+    post:
+      tags:
+      - auth-controller
+      operationId: tokenServicio
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolicitudTokenServicio'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RespuestaTokenServicio'
+  /api/v1/auth/verificar:
+    get:
+      tags:
+      - auth-controller
+      operationId: verificar
+      parameters:
+      - name: token
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RespuestaMensaje'
+  /api/v1/usuarios/me:
+    get:
+      tags:
+      - usuario-controller
+      operationId: perfil
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RespuestaUsuario'
+    put:
+      tags:
+      - usuario-controller
+      operationId: actualizar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolicitudActualizarPerfil'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RespuestaUsuario'
+    delete:
+      tags:
+      - usuario-controller
+      operationId: eliminar
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RespuestaMensaje'
+  /eventos:
+    post:
+      tags:
+      - receptor-eventos
+      operationId: recibir
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventoDominio'
+        required: true
+      responses:
+        '202':
+          description: Accepted
+components:
+  schemas:
+    SolicitudActualizarPerfil:
+      type: object
+      properties:
+        nombre:
+          type: string
+          maxLength: 120
+          minLength: 0
+      required:
+      - nombre
+    RespuestaUsuario:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        correo:
+          type: string
+        nombre:
+          type: string
+        rol:
+          type: string
+        estado:
+          type: string
+        reputacion:
+          type: integer
+          format: int32
+        fechaRegistro:
+          type: string
+          format: date-time
+    EventoDominio:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tipo:
+          type: string
+        emisor:
+          type: string
+        fecha:
+          type: string
+          format: date-time
+        datos:
+          type: object
+          additionalProperties: {}
+    SolicitudTokenServicio:
+      type: object
+      properties:
+        servicio:
+          type: string
+          minLength: 1
+        secreto:
+          type: string
+          minLength: 1
+      required:
+      - secreto
+      - servicio
+    RespuestaTokenServicio:
+      type: object
+      properties:
+        token:
+          type: string
+        expiraEnSegundos:
+          type: integer
+          format: int64
+    SolicitudRestablecerPassword:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+        nuevaPassword:
+          type: string
+          maxLength: 72
+          minLength: 8
+      required:
+      - nuevaPassword
+      - token
+    RespuestaMensaje:
+      type: object
+      properties:
+        mensaje:
+          type: string
+    SolicitudRegistro:
+      type: object
+      properties:
+        correo:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          maxLength: 72
+          minLength: 8
+        nombre:
+          type: string
+          maxLength: 120
+          minLength: 0
+      required:
+      - correo
+      - nombre
+      - password
+    SolicitudRecuperarPassword:
+      type: object
+      properties:
+        correo:
+          type: string
+          format: email
+          minLength: 1
+      required:
+      - correo
+    SolicitudLogin:
+      type: object
+      properties:
+        correo:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+      required:
+      - correo
+      - password
+    RespuestaAutenticacion:
+      type: object
+      properties:
+        token:
+          type: string
+        tipoToken:
+          type: string
+        expiracionMinutos:
+          type: integer
+          format: int64
+        usuario:
+          $ref: '#/components/schemas/RespuestaUsuario'
+    TokenRevocadoResponse:
+      type: object
+      properties:
+        jti:
+          type: string
+        expira:
+          type: string
+          format: date-time
+    Conteo:
+      type: object
+      properties:
+        clave:
+          type: string
+        total:
+          type: integer
+          format: int64
+    EstadisticasUsuarios:
+      type: object
+      properties:
+        totalUsuarios:
+          type: integer
+          format: int64
+        activos:
+          type: integer
+          format: int64
+        pendientesVerificacion:
+          type: integer
+          format: int64
+        bloqueados:
+          type: integer
+          format: int64
+        reputacionPromedio:
+          type: number
+          format: double
+        distribucionReputacion:
+          type: array
+          items:
+            $ref: '#/components/schemas/Conteo'
+        registrosPorMes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Conteo'

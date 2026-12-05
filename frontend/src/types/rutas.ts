@@ -2,14 +2,15 @@
  * TypeScript types shared by services and components for route planning (E2).
  */
 
-/** A suggested place returned by GET /api/lugares. */
+/** Lugar sugerido por GET /api/v1/rutas/lugares (HU-05). */
 export interface LugarSugerido {
   nombre: string;
+  distrito?: string | null;
   lat: number;
   lng: number;
 }
 
-/** Data needed to plan a route through GET /api/rutas. */
+/** Datos para calcular una ruta con GET /api/v1/rutas. */
 export interface PuntosRuta {
   latOrigen: number;
   lngOrigen: number;
@@ -17,9 +18,12 @@ export interface PuntosRuta {
   lngDestino: number;
 }
 
+/** Punto del perfil de elevación; lleva sus coordenadas para resaltarlo en el mapa (HU-08). */
 export interface PuntoElevacion {
   distanciaKm: number;
   elevacionMetros: number;
+  latitud?: number;
+  longitud?: number;
 }
 
 /**
@@ -35,6 +39,11 @@ export interface RutaPlanificada {
   perfilElevacion?: PuntoElevacion[];
   origenNombre?: string;
   destinoNombre?: string;
+  /** Incidentes vigentes a menos de 150 m (HU-09). */
+  incidentes?: import('./index').Incident[];
+  /** false si ms-incidentes no respondió (la ruta igual se muestra). */
+  incidentesDisponibles?: boolean;
+  aviso?: string | null;
 }
 
 /** Saved frequent route (HU-16). */
@@ -49,6 +58,7 @@ export interface RutaGuardada {
   lngDestino: number;
   distanciaKm: number;
   duracionMin: number;
+  alertasActivas?: boolean;
   puntos: [number, number][];
   fechaCreacion?: string;
 }

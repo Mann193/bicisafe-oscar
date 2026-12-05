@@ -1,14 +1,15 @@
 /**
- * HTTP access to the places search endpoint (E2).
+ * Geocodificación a través de ms-rutas (/api/v1/rutas/lugares, HU-05).
  */
-
 import { peticionApi } from './api';
 import type { LugarSugerido } from '../types/rutas';
 
-/**
- * Searches Lima places matching free text; used by the planner suggestions.
- * Mirrors GET /api/lugares?texto=...
- */
+/** Hasta 6 sugerencias de Lima Metropolitana para un texto de 3 o más caracteres. */
 export function buscarLugares(texto: string): Promise<LugarSugerido[]> {
-  return peticionApi<LugarSugerido[]>({ path: `/api/lugares?texto=${encodeURIComponent(texto)}` });
+  return peticionApi<LugarSugerido[]>({ path: `/api/v1/rutas/lugares?texto=${encodeURIComponent(texto)}` });
+}
+
+/** Dirección y distrito de un punto del mapa (para el reporte de incidentes). */
+export function lugarEnPunto(lat: number, lng: number): Promise<LugarSugerido> {
+  return peticionApi<LugarSugerido>({ path: `/api/v1/rutas/lugares/inverso?lat=${lat}&lng=${lng}` });
 }

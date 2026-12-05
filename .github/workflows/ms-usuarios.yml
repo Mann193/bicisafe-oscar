@@ -1,0 +1,31 @@
+# Pipeline de ms-usuarios: solo se ejecuta si cambia el servicio, la biblioteca común, el POM padre o su contrato.
+name: ms-usuarios
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - "services/ms-usuarios/**"
+      - "libs/**"
+      - "pom.xml"
+      - "docs/api/ms-usuarios.yaml"
+      - ".github/workflows/ms-usuarios.yml"
+      - ".github/workflows/_servicio-java.yml"
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - "services/ms-usuarios/**"
+      - "libs/**"
+      - "pom.xml"
+      - "docs/api/ms-usuarios.yaml"
+      - ".github/workflows/ms-usuarios.yml"
+      - ".github/workflows/_servicio-java.yml"
+  workflow_dispatch:
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/_servicio-java.yml
+    with:
+      servicio: ms-usuarios
+      usa-base-de-datos: true
+      secreto-despliegue: RENDER_DEPLOY_HOOK_MS_USUARIOS
+    secrets: inherit

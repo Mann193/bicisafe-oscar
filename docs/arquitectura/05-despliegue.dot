@@ -1,0 +1,32 @@
+// Figura 5 del DAS: diagrama de despliegue (planes gratuitos, R1).
+digraph despliegue {
+  graph [fontname="Helvetica", fontsize=11, rankdir=TB, nodesep=0.6, ranksep=0.8, labelloc=t];
+  node  [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled", fontcolor=white, color="#3C7FC0", width=2.4];
+  edge  [fontname="Helvetica", fontsize=9, color="#707070", fontcolor="#505050"];
+  label="BiciSafe Lima - Despliegue";
+  subgraph cluster_usuario { label="Dispositivo del usuario"; style=rounded; color="#666666"; fontcolor="#333333";
+    nav [label="Navegador\nSPA descargada", fillcolor="#438DD5"]; }
+  subgraph cluster_vercel { label="Vercel (Hobby)"; style=rounded; color="#666666"; fontcolor="#333333";
+    cdn [label="CDN global\nArchivos estáticos de la SPA", fillcolor="#438DD5"]; }
+  subgraph cluster_render { label="Render (5 Web Services gratuitos, Docker + JRE 21)"; style=rounded; color="#666666"; fontcolor="#333333";
+    gw [label="bicisafe-gateway", fillcolor="#438DD5"];
+    u  [label="bicisafe-ms-usuarios", fillcolor="#438DD5"];
+    r  [label="bicisafe-ms-rutas", fillcolor="#438DD5"];
+    i  [label="bicisafe-ms-incidentes", fillcolor="#438DD5"];
+    a  [label="bicisafe-ms-alertas", fillcolor="#438DD5"]; }
+  subgraph cluster_supabase { label="Supabase (gratuito, un proyecto)"; style=rounded; color="#666666"; fontcolor="#333333";
+    pg [label="PostgreSQL 16 + PostGIS\nusuarios | incidentes | alertas", fillcolor="#438DD5", shape=cylinder];
+    st [label="Supabase Storage", fillcolor="#438DD5", shape=cylinder]; }
+  subgraph cluster_github { label="GitHub (gratuito)"; style=rounded; color="#666666"; fontcolor="#333333";
+    gha [label="GitHub Actions\nUn pipeline por servicio\n+ calentamiento", fillcolor="#438DD5"]; }
+  ext [label="OpenRouteService · OpenStreetMap · Gmail SMTP", fillcolor="#999999", width=4];
+
+  nav -> cdn [label="HTTPS :443"];
+  nav -> gw  [label="HTTPS :443 /api/v1"];
+  gw -> u; gw -> r; gw -> i; gw -> a;
+  r -> i [label="HTTPS público\n+ token de servicio"];
+  u -> pg [label="JDBC/TLS :5432"]; i -> pg; a -> pg;
+  i -> st [label="HTTPS"];
+  r -> ext; a -> ext [label="SMTP :587"];
+  gha -> gw [label="deploy hook (main)", style=dashed];
+}

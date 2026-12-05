@@ -1,10 +1,9 @@
 /**
- * HTTP access to the auth endpoints (E1). Components never call fetch directly: they
- * go through this service.
+ * Acceso a ms-usuarios a través del API Gateway (/api/v1/auth y /api/v1/usuarios).
+ * Los componentes nunca llaman a fetch directamente.
  */
-
 import { peticionApi } from './api';
-import { mapDtoToIncident } from './incidenteService';
+import { fetchMisIncidentes } from './incidenteService';
 import type {
   DatosLogin,
   DatosRecuperarPassword,
@@ -17,63 +16,66 @@ import type {
   UsuarioSesion,
 } from '../types/sesion';
 
-interface PerfilUsuarioBackend {
-  id: string;
-  correo: string;
-  nombre: string;
-  rol: string;
-  reputacion: number;
-  totalReportes: number;
+interface UsuarioBackend extends UsuarioSesion {
   fechaRegistro: string;
-  historialReportes?: any[];
 }
 
-/** Registers a visitor and triggers the verification email. Mirrors POST /api/auth/registro. */
 export function registrar(datos: DatosRegistro): Promise<RespuestaRegistro> {
-  return peticionApi<RespuestaRegistro>({ path: '/api/auth/registro', method: 'POST', body: datos });
+  return peticionApi<RespuestaRegistro>({ path: '/api/v1/auth/registro', method: 'POST', body: datos });
 }
 
-/** Confirms a verification token that came from the email link. Mirrors GET /api/auth/verificar. */
 export function verificarCorreo(token: string): Promise<RespuestaMensaje> {
-  return peticionApi<RespuestaMensaje>({ path: `/api/auth/verificar?token=${encodeURIComponent(token)}` });
+  return peticionApi<RespuestaMensaje>({ path: `/api/v1/auth/verificar?token=${encodeURIComponent(token)}` });
 }
 
-/** Requests a password recovery email (HU-03). Mirrors POST /api/auth/recuperar-password. */
 export function solicitarRecuperacionPassword(datos: DatosRecuperarPassword): Promise<RespuestaMensaje> {
-  return peticionApi<RespuestaMensaje>({ path: '/api/auth/recuperar-password', method: 'POST', body: datos });
+  return peticionApi<RespuestaMensaje>({ path: '/api/v1/auth/recuperar-password', method: 'POST', body: datos });
 }
 
-/** Resets password using a time-limited token (HU-03). Mirrors POST /api/auth/restablecer-password. */
 export function restablecerPassword(datos: DatosRestablecerPassword): Promise<RespuestaMensaje> {
-  return peticionApi<RespuestaMensaje>({ path: '/api/auth/restablecer-password', method: 'POST', body: datos });
+  return peticionApi<RespuestaMensaje>({ path: '/api/v1/auth/restablecer-password', method: 'POST', body: datos });
 }
 
-/** Logs a cyclist in with email + password. Mirrors POST /api/auth/login. */
 export function iniciarSesion(datos: DatosLogin): Promise<RespuestaLogin> {
-  return peticionApi<RespuestaLogin>({ path: '/api/auth/login', method: 'POST', body: datos });
+  return peticionApi<RespuestaLogin>({ path: '/api/v1/auth/login', method: 'POST', body: datos });
 }
 
-/** Returns the session owner with the given token. Mirrors GET /api/usuarios/me. */
 export function obtenerPerfil(token: string): Promise<UsuarioSesion> {
-  return peticionApi<UsuarioSesion>({ path: '/api/usuarios/me', token });
+  return peticionApi<UsuarioSesion>({ path: '/api/v1/usuarios/me', token });
 }
 
-/** Returns the full profile with reputation and incident report history (HU-04). Mirrors GET /api/usuarios/perfil. */
+/**
+ * Perfil con reputación (ms-usuarios) e historial de reportes (ms-incidentes), HU-04.
+ * La SPA compone las dos respuestas: los servicios no se llaman entre sí para esto.
+ */
 export async function obtenerPerfilCompleto(token: string): Promise<PerfilUsuario> {
-  const backend = await peticionApi<PerfilUsuarioBackend>({ path: '/api/usuarios/perfil', token });
+  const [usuario, reportes] = await Promise.all([
+    peticionApi<UsuarioBackend>({ path: '/api/v1/usuarios/me', token }),
+    fetchMisIncidentes(token).catch(() => []),
+  ]);
   return {
-    ...backend,
-    historialReportes: (backend.historialReportes || []).map(mapDtoToIncident),
+    id: usuario.id,
+    correo: usuario.correo,
+    nombre: usuario.nombre,
+    rol: usuario.rol,
+    reputacion: usuario.reputacion ?? 0,
+    totalReportes: reportes.length,
+    fechaRegistro: usuario.fechaRegistro,
+    historialReportes: reportes,
   };
 }
 
-/** Deletes the cyclist account (RNF-10). Mirrors DELETE /api/usuarios/me. */
+/** Edita el nombre visible (HU-04). */
+export function actualizarNombreApi(nombre: string, token: string): Promise<UsuarioSesion> {
+  return peticionApi<UsuarioSesion>({ path: '/api/v1/usuarios/me', method: 'PUT', body: { nombre }, token });
+}
+
+/** Elimina la cuenta y sus datos personales (RNF-10). */
 export function eliminarCuentaApi(token: string): Promise<RespuestaMensaje> {
-  return peticionApi<RespuestaMensaje>({ path: '/api/usuarios/me', method: 'DELETE', token });
+  return peticionApi<RespuestaMensaje>({ path: '/api/v1/usuarios/me', method: 'DELETE', token });
 }
 
-/** Informs the backend to invalidate the JWT token in blacklist. Mirrors POST /api/auth/logout. */
+/** La sesión es sin estado: el cierre real es descartar el token en la SPA. */
 export function cerrarSesionApi(token?: string): Promise<RespuestaMensaje> {
-  return peticionApi<RespuestaMensaje>({ path: '/api/auth/logout', method: 'POST', token });
+  return peticionApi<RespuestaMensaje>({ path: '/api/v1/auth/logout', method: 'POST', token });
 }
-

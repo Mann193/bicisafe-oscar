@@ -1,8 +1,9 @@
 /**
- * HTTP access to the route planning endpoint (E2).
+ * Rutas (ms-rutas, /api/v1/rutas) y rutas guardadas (ms-alertas, /api/v1/rutas-guardadas),
+ * siempre a través del API Gateway.
  */
-
 import { peticionApi } from './api';
+import { IncidenteDto, mapDtoToIncident } from './incidenteService';
 import type { PuntoElevacion, PuntosRuta, RutaGuardada, RutaPlanificada } from '../types/rutas';
 
 interface RutaResponseBackend {
@@ -12,11 +13,14 @@ interface RutaResponseBackend {
   elevacionGanadaMetros?: number;
   elevacionPerdidaMetros?: number;
   perfilElevacion?: PuntoElevacion[];
+  incidentes?: IncidenteDto[];
+  incidentesDisponibles?: boolean;
+  aviso?: string | null;
 }
 
 /**
- * Plans a bike route and returns distance, duration, path geometry and elevation profile (HU-08).
- * Mirrors GET /api/rutas?latOrigen=...
+ * Calcula la ruta en bicicleta con su perfil de elevación y los incidentes vigentes a
+ * menos de 150 m (HU-07 a HU-09), en una sola petición.
  */
 export async function calcularRuta(puntos: PuntosRuta): Promise<RutaPlanificada> {
   const query = new URLSearchParams({
@@ -25,54 +29,46 @@ export async function calcularRuta(puntos: PuntosRuta): Promise<RutaPlanificada>
     latDestino: puntos.latDestino.toString(),
     lngDestino: puntos.lngDestino.toString(),
   });
-  const respuesta = await peticionApi<RutaResponseBackend>({ path: `/api/rutas?${query}` });
+  const r = await peticionApi<RutaResponseBackend>({ path: `/api/v1/rutas?${query}` });
   return {
-    distanciaKm: respuesta.distanciaKm,
-    duracionMin: respuesta.duracionMin,
-    puntos: respuesta.puntoRecorrido,
-    elevacionGanadaMetros: respuesta.elevacionGanadaMetros,
-    elevacionPerdidaMetros: respuesta.elevacionPerdidaMetros,
-    perfilElevacion: respuesta.perfilElevacion,
+    distanciaKm: r.distanciaKm,
+    duracionMin: r.duracionMin,
+    puntos: r.puntoRecorrido,
+    elevacionGanadaMetros: r.elevacionGanadaMetros,
+    elevacionPerdidaMetros: r.elevacionPerdidaMetros,
+    perfilElevacion: r.perfilElevacion ?? [],
+    incidentes: (r.incidentes ?? []).map(mapDtoToIncident),
+    incidentesDisponibles: r.incidentesDisponibles ?? true,
+    aviso: r.aviso ?? null,
   };
 }
 
-/** Saves a frequent route for quick access without recalculation (HU-16). */
+/** Guarda una ruta frecuente (HU-16). */
 export function guardarRutaApi(
   datos: {
     nombre: string;
     origenNombre?: string;
     destinoNombre?: string;
-    latOrigen: number;
-    lngOrigen: number;
-    latDestino: number;
-    lngDestino: number;
     distanciaKm: number;
     duracionMin: number;
     puntos: [number, number][];
   },
   token: string
 ): Promise<RutaGuardada> {
-  return peticionApi<RutaGuardada>({
-    path: '/api/rutas/guardadas',
-    method: 'POST',
-    body: datos,
-    token,
-  });
+  return peticionApi<RutaGuardada>({ path: '/api/v1/rutas-guardadas', method: 'POST', body: datos, token });
 }
 
-/** Lists the user's saved frequent routes (HU-16). */
 export function listarRutasGuardadasApi(token: string): Promise<RutaGuardada[]> {
-  return peticionApi<RutaGuardada[]>({
-    path: '/api/rutas/guardadas',
-    token,
-  });
+  return peticionApi<RutaGuardada[]>({ path: '/api/v1/rutas-guardadas', token });
 }
 
-/** Deletes a saved frequent route (HU-16). */
 export function eliminarRutaGuardadaApi(id: string, token: string): Promise<{ mensaje: string }> {
-  return peticionApi<{ mensaje: string }>({
-    path: `/api/rutas/guardadas/${id}`,
-    method: 'DELETE',
-    token,
+  return peticionApi<{ mensaje: string }>({ path: `/api/v1/rutas-guardadas/${id}`, method: 'DELETE', token });
+}
+
+/** Activa o desactiva las alertas por correo de una ruta guardada (HU-17). */
+export function cambiarAlertasRutaApi(id: string, activas: boolean, token: string): Promise<RutaGuardada> {
+  return peticionApi<RutaGuardada>({
+    path: `/api/v1/rutas-guardadas/${id}/alertas`, method: 'PATCH', body: { activas }, token,
   });
 }

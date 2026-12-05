@@ -1,21 +1,109 @@
+# Ambiente de desarrollo (Tabla 19 del DAS): API Gateway, los cuatro microservicios y
+# PostgreSQL con PostGIS (un esquema y un rol por servicio). Cada integrante puede
+# levantar solo lo que necesita, por ejemplo: docker compose up postgres ms-incidentes
+#
+#   docker compose up --build        -> API Gateway en http://localhost:8080
+#   cd frontend && npm run dev       -> SPA en http://localhost:3000
+#
+# Variables opcionales en un archivo .env (ver .env.example): ORS_API_KEY, MAIL_*, ADMIN_*.
+
+x-servicio: &servicio
+  restart: unless-stopped
+  environment: &entorno-comun
+    JWT_EMISOR: bicisafe-lima
+    SECRETO_SERVICIOS: ${SECRETO_SERVICIOS:-secreto-servicios-solo-desarrollo}
+    MS_USUARIOS_URL: http://ms-usuarios:8081
+    MS_RUTAS_URL: http://ms-rutas:8082
+    MS_INCIDENTES_URL: http://ms-incidentes:8083
+    MS_ALERTAS_URL: http://ms-alertas:8084
+
 services:
   postgres:
     image: postgis/postgis:16-3.4
-    container_name: bicisafe-postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: bicisafe
-      POSTGRES_USER: ${DB_USERNAME:-user}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-1234}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     ports:
       - "5432:5432"
     volumes:
-      - bicisafe-pgdata:/var/lib/postgresql/data
+      - bicisafe-datos:/var/lib/postgresql/data
+      - ./infra/db/init.sql:/docker-entrypoint-initdb.d/01-esquemas-y-roles.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-user} -d bicisafe"]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U postgres -d bicisafe"]
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 20
+
+  ms-usuarios:
+    <<: *servicio
+    build: { context: ., dockerfile: services/ms-usuarios/Dockerfile }
+    ports: ["8081:8081"]
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      <<: *entorno-comun
+      DB_URL: jdbc:postgresql://postgres:5432/bicisafe?currentSchema=usuarios
+      DB_USERNAME: ms_usuarios
+      DB_PASSWORD: ms_usuarios
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      JWT_CLAVE_PRIVADA: ${JWT_CLAVE_PRIVADA:-}
+      JWT_CLAVE_PUBLICA: ${JWT_CLAVE_PUBLICA:-}
+      ADMIN_CORREO: ${ADMIN_CORREO:-admin@bicisafe.pe}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin12345}
+
+  ms-rutas:
+    <<: *servicio
+    build: { context: ., dockerfile: services/ms-rutas/Dockerfile }
+    ports: ["8082:8082"]
+    environment:
+      <<: *entorno-comun
+      JWT_CLAVE_PUBLICA: ${JWT_CLAVE_PUBLICA:-}
+      ORS_API_KEY: ${ORS_API_KEY:-}
+
+  ms-incidentes:
+    <<: *servicio
+    build: { context: ., dockerfile: services/ms-incidentes/Dockerfile }
+    ports: ["8083:8083"]
+    depends_on: { postgres: { condition: service_healthy } }
+    volumes:
+      - bicisafe-fotos:/app/data/fotos
+    environment:
+      <<: *entorno-comun
+      DB_URL: jdbc:postgresql://postgres:5432/bicisafe?currentSchema=incidentes,public
+      DB_USERNAME: ms_incidentes
+      DB_PASSWORD: ms_incidentes
+      JWT_CLAVE_PUBLICA: ${JWT_CLAVE_PUBLICA:-}
+      API_GATEWAY_URL: http://localhost:8080
+      FOTOS_DIRECTORIO: /app/data/fotos
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SERVICE_KEY: ${SUPABASE_SERVICE_KEY:-}
+
+  ms-alertas:
+    <<: *servicio
+    build: { context: ., dockerfile: services/ms-alertas/Dockerfile }
+    ports: ["8084:8084"]
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      <<: *entorno-comun
+      DB_URL: jdbc:postgresql://postgres:5432/bicisafe?currentSchema=alertas,public
+      DB_USERNAME: ms_alertas
+      DB_PASSWORD: ms_alertas
+      JWT_CLAVE_PUBLICA: ${JWT_CLAVE_PUBLICA:-}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+
+  gateway:
+    <<: *servicio
+    build: { context: ., dockerfile: services/gateway/Dockerfile }
+    ports: ["8080:8080"]
+    environment:
+      <<: *entorno-comun
+      JWT_CLAVE_PUBLICA: ${JWT_CLAVE_PUBLICA:-}
+      CORS_ORIGENES: ${CORS_ORIGENES:-http://localhost:3000,http://localhost:5173}
 
 volumes:
-  bicisafe-pgdata:
+  bicisafe-datos:
+  bicisafe-fotos:

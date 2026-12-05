@@ -1,0 +1,31 @@
+# Pipeline de ms-rutas: solo se ejecuta si cambia el servicio, la biblioteca común, el POM padre o su contrato.
+name: ms-rutas
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - "services/ms-rutas/**"
+      - "libs/**"
+      - "pom.xml"
+      - "docs/api/ms-rutas.yaml"
+      - ".github/workflows/ms-rutas.yml"
+      - ".github/workflows/_servicio-java.yml"
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - "services/ms-rutas/**"
+      - "libs/**"
+      - "pom.xml"
+      - "docs/api/ms-rutas.yaml"
+      - ".github/workflows/ms-rutas.yml"
+      - ".github/workflows/_servicio-java.yml"
+  workflow_dispatch:
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/_servicio-java.yml
+    with:
+      servicio: ms-rutas
+      usa-base-de-datos: false
+      secreto-despliegue: RENDER_DEPLOY_HOOK_MS_RUTAS
+    secrets: inherit

@@ -1,5 +1,6 @@
 /**
- * Small fetch wrapper for the BiciSafe REST API.
+ * Cliente HTTP único de la SPA: todas las peticiones van a una sola URL base, la del
+ * API Gateway (AD-02, AD-08). La SPA nunca llama directamente a un microservicio.
  *
  * Responsibilities:
  * - Injects the base URL and the JSON/Bearer headers.
@@ -7,7 +8,8 @@
  *   pages can render field-level errors next to their inputs.
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
+/** URL del API Gateway (variable de entorno de Vercel). */
+export const API_BASE_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8080').replace(/\/$/, '');
 
 /** Error thrown for any non-2xx API response. */
 export class ApiError extends Error {
@@ -26,7 +28,7 @@ export class ApiError extends Error {
 
 interface OpcionesPeticion {
   path: string;
-  method?: 'GET' | 'POST' | 'DELETE' | 'PUT';
+  method?: 'GET' | 'POST' | 'DELETE' | 'PUT' | 'PATCH';
   body?: unknown;
   token?: string | null;
   signal?: AbortSignal;
@@ -44,6 +46,21 @@ export async function peticionApi<T>({ path, method = 'GET', body, token, signal
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal,
+    });
+  } catch {
+    throw new ApiError(0, 'No se pudo conectar con el servidor. Revisa tu conexión.');
+  }
+  return procesarRespuesta<T>(respuesta);
+}
+
+/** Sends multipart/form-data (report with optional photo, HU-11). */
+export async function peticionMultipart<T>(path: string, formulario: FormData, token?: string | null): Promise<T> {
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(`${API_BASE_URL}${path}`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formulario,
     });
   } catch {
     throw new ApiError(0, 'No se pudo conectar con el servidor. Revisa tu conexión.');

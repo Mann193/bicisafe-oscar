@@ -1,0 +1,35 @@
+// Figura 3 del DAS: componentes de ms-incidentes (C4, nivel 3).
+digraph componentes {
+  graph [fontname="Helvetica", fontsize=11, rankdir=TB, nodesep=0.6, ranksep=0.8, labelloc=t];
+  node  [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled", fontcolor=white, color="#3C7FC0", width=2.4];
+  edge  [fontname="Helvetica", fontsize=9, color="#707070", fontcolor="#505050"];
+  label="ms-incidentes - Componentes (C4 nivel 3)";
+  gateway [label="API Gateway\n[Contenedor]", fillcolor="#438DD5"];
+  rutas   [label="ms-rutas\n[Contenedor]", fillcolor="#438DD5"];
+  subgraph cluster_ms {
+    label="ms-incidentes [Contenedor: Spring Boot]"; style=dashed; color="#438DD5"; fontcolor="#438DD5";
+    filtro   [label="Filtro de seguridad\n[Spring Security]\nValida JWT RS256 y rol (RBAC)", fillcolor="#85BBF0", fontcolor=black];
+    ctrl     [label="IncidenteController\n[REST]\nMapa, reporte, votos,\nreporte de abuso, /cercanos", fillcolor="#85BBF0", fontcolor=black];
+    adminc   [label="AdminIncidenteController\n[REST, rol ADMIN]\nParámetros, categorías, estadísticas", fillcolor="#85BBF0", fontcolor=black];
+    servicio [label="IncidenteServiceImpl\nMáquina de estados (3 / 3 / 3),\nun voto por usuario, outbox", fillcolor="#85BBF0", fontcolor=black];
+    valid    [label="ValidadorReportes\nLímite diario y duplicados", fillcolor="#85BBF0", fontcolor=black];
+    param    [label="ParametroService\nUmbrales y vigencias en BD", fillcolor="#85BBF0", fontcolor=black];
+    sched    [label="ExpiracionScheduler\nCada minuto: Expirado", fillcolor="#85BBF0", fontcolor=black];
+    repos    [label="Repositorios\n[Spring Data JPA + Hibernate Spatial]", fillcolor="#85BBF0", fontcolor=black];
+    pub      [label="PublicadorEventos\nEntrega la outbox con\ntoken de servicio y reintentos", fillcolor="#85BBF0", fontcolor=black];
+    foto     [label="FotoStorageAdapter\n(implementa AlmacenFotos)", fillcolor="#85BBF0", fontcolor=black];
+  }
+  bd      [label="Esquema incidentes\n[PostgreSQL + PostGIS]", fillcolor="#438DD5", shape=cylinder];
+  storage [label="Supabase Storage", fillcolor="#999999"];
+  alertas [label="ms-alertas / ms-usuarios\n[POST /eventos]", fillcolor="#438DD5"];
+
+  gateway -> filtro; rutas -> filtro [label="token de servicio"];
+  filtro -> ctrl; filtro -> adminc;
+  ctrl -> servicio; adminc -> param;
+  servicio -> valid; servicio -> param; servicio -> repos; servicio -> foto;
+  sched -> servicio;
+  valid -> repos; param -> repos;
+  repos -> bd [label="JDBC/TLS"];
+  pub -> repos [label="lee outbox"]; pub -> alertas [label="HTTPS", style=dashed];
+  foto -> storage [label="HTTPS"];
+}

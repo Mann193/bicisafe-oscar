@@ -36,9 +36,11 @@ build/
 .env
 .env.local
 
-### Documentación y notas internas ###
-docs/
+### Notas internas (docs/ sí se versiona: arquitectura y contratos OpenAPI) ###
 historias-pendientes/
+
+### Datos locales de desarrollo (fotos del almacén local) ###
+data/
 
 ### Prototipos de diseño (Google Stitch) ###
 stitch_cicloruta_mvp_web/

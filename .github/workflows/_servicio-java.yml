@@ -1,0 +1,73 @@
+# Pipeline reutilizable de un microservicio (AD-07): compila, ejecuta pruebas unitarias,
+# de seguridad, de contrato (OpenAPI), ArchUnit e integración con PostGIS, verifica la
+# cobertura de la capa de servicios (JaCoCo >= 70 %) y, en main, despliega en Render.
+name: servicio-java
+on:
+  workflow_call:
+    inputs:
+      servicio:
+        required: true
+        type: string
+      usa-base-de-datos:
+        required: false
+        type: boolean
+        default: false
+      secreto-despliegue:
+        required: true
+        type: string
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: ${{ inputs.usa-base-de-datos && 'postgis/postgis:16-3.4' || '' }}
+        env:
+          POSTGRES_DB: bicisafe
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bicisafe"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Crear esquemas y roles (infra/db/init.sql)
+        if: inputs.usa-base-de-datos
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d bicisafe -v ON_ERROR_STOP=1 -f infra/db/init.sql
+      - name: Compilar y probar ${{ inputs.servicio }}
+        env:
+          BICISAFE_PRUEBAS_BD: ${{ inputs.usa-base-de-datos }}
+        # -U y reintento: evita que un fallo momentáneo de Maven Central quede en caché
+        run: mvn -B -ntp -U -pl services/${{ inputs.servicio }} -am verify || mvn -B -ntp -U -pl services/${{ inputs.servicio }} -am verify
+      - name: Construir la imagen Docker (la misma que compila Render)
+        run: docker build -q -f services/${{ inputs.servicio }}/Dockerfile -t bicisafe/${{ inputs.servicio }} .
+      - name: Reporte de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-${{ inputs.servicio }}
+          path: services/${{ inputs.servicio }}/target/site/jacoco/
+          if-no-files-found: ignore
+
+  desplegar:
+    needs: verificar
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Desplegar en Render (deploy hook)
+        env:
+          HOOK: ${{ secrets[inputs.secreto-despliegue] }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::Falta el secreto ${{ inputs.secreto-despliegue }}; no se despliega."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK"

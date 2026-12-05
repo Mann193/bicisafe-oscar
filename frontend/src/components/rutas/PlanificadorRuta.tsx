@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { calcularRuta, guardarRutaApi, listarRutasGuardadasApi, eliminarRutaGuardadaApi } from '../../services/rutas';
 import { buscarLugares } from '../../services/lugares';
-import { fetchIncidentesEnRuta } from '../../services/incidenteService';
+import { antiguedadTexto } from '../../services/incidenteService';
 import { ApiError } from '../../services/api';
 import { LugarSugerido, RutaGuardada, RutaPlanificada } from '../../types/rutas';
 import { Incident } from '../../types';
@@ -14,6 +14,8 @@ interface PlanificadorRutaProps {
   userCoords: [number, number] | null;
   onUseCurrentLocation: () => void;
   onFilterIncidentsOnRoute?: (incidents: Incident[] | null) => void;
+  /** HU-08: resalta en el mapa el punto del perfil de elevación bajo el cursor. */
+  onHoverElevation?: (punto: [number, number] | null) => void;
 }
 
 interface EntradaLugar {
@@ -29,6 +31,7 @@ export const PlanificadorRuta: React.FC<PlanificadorRutaProps> = ({
   userCoords,
   onUseCurrentLocation,
   onFilterIncidentsOnRoute,
+  onHoverElevation,
 }) => {
   const { usuario, token } = useSesion();
   const [tabActual, setTabActual] = useState<'planificar' | 'guardadas'>('planificar');
@@ -42,6 +45,7 @@ export const PlanificadorRuta: React.FC<PlanificadorRutaProps> = ({
   const [isCalculating, setIsCalculating] = useState(false);
   const [activeRoute, setActiveRoute] = useState<RutaPlanificada | null>(null);
   const [routeIncidents, setRouteIncidents] = useState<Incident[]>([]);
+  const [avisoIncidentes, setAvisoIncidentes] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Saved routes state (HU-16)
@@ -167,16 +171,8 @@ export const PlanificadorRuta: React.FC<PlanificadorRutaProps> = ({
       setActiveRoute(rutaConNombres);
       onRouteCalculated(rutaConNombres);
 
-      // HU-09: Fetch incidents along route
-      try {
-        const incidentes = await fetchIncidentesEnRuta(route.puntos, 150);
-        setRouteIncidents(incidentes);
-        if (onFilterIncidentsOnRoute) {
-          onFilterIncidentsOnRoute(incidentes);
-        }
-      } catch {
-        setRouteIncidents([]);
-      }
+      // HU-09: los incidentes cercanos llegan en la misma respuesta de ms-rutas
+      aplicarIncidentes(route);
     } catch (err) {
       const mensaje = err instanceof ApiError ? err.message : 'Error al calcular la ruta. Intenta de nuevo.';
       setActiveRoute(null);
@@ -187,9 +183,19 @@ export const PlanificadorRuta: React.FC<PlanificadorRutaProps> = ({
     }
   };
 
+  const aplicarIncidentes = (ruta: RutaPlanificada) => {
+    const lista = ruta.incidentes ?? [];
+    setRouteIncidents(lista);
+    setAvisoIncidentes(ruta.incidentesDisponibles === false ? (ruta.aviso ?? 'No se pudieron consultar los incidentes.') : null);
+    if (onFilterIncidentsOnRoute) {
+      onFilterIncidentsOnRoute(lista);
+    }
+  };
+
   const handleClearRoute = () => {
     setActiveRoute(null);
     setRouteIncidents([]);
+    setAvisoIncidentes(null);
     onRouteCalculated(null);
     onRoutingError(null);
     if (onFilterIncidentsOnRoute) {
@@ -212,10 +218,6 @@ export const PlanificadorRuta: React.FC<PlanificadorRutaProps> = ({
         nombre,
         origenNombre: activeRoute.origenNombre || origen.texto || 'Origen',
         destinoNombre: activeRoute.destinoNombre || destino.texto || 'Destino',
-        latOrigen: activeRoute.puntos[0][0],
-        lngOrigen: activeRoute.puntos[0][1],
-        latDestino: activeRoute.puntos[activeRoute.puntos.length - 1][0],
-        lngDestino: activeRoute.puntos[activeRoute.puntos.length - 1][1],
         distanciaKm: activeRoute.distanciaKm,
         duracionMin: activeRoute.duracionMin,
         puntos: activeRoute.puntos,
@@ -245,19 +247,25 @@ export const PlanificadorRuta: React.FC<PlanificadorRutaProps> = ({
     onRouteCalculated(rutaPlanificada);
     setTabActual('planificar');
 
-    // HU-09: check incidents for this saved route
-    fetchIncidentesEnRuta(ruta.puntos, 150)
-      .then((inc) => {
-        setRouteIncidents(inc);
-        if (onFilterIncidentsOnRoute) {
-          onFilterIncidentsOnRoute(inc);
-        }
+    // HU-09: el trazado guardado se muestra sin recalcular; los incidentes vigentes se
+    // consultan aparte a ms-rutas (que responde desde su caché de rutas).
+    setRouteIncidents([]);
+    setAvisoIncidentes(null);
+    calcularRuta({
+      latOrigen: ruta.latOrigen,
+      lngOrigen: ruta.lngOrigen,
+      latDestino: ruta.latDestino,
+      lngDestino: ruta.lngDestino,
+    })
+      .then((calculada) => {
+        aplicarIncidentes(calculada);
+        if (!calculada.perfilElevacion?.length) return;
+        const conPerfil = { ...rutaPlanificada, perfilElevacion: calculada.perfilElevacion,
+          elevacionGanadaMetros: calculada.elevacionGanadaMetros, elevacionPerdidaMetros: calculada.elevacionPerdidaMetros };
+        setActiveRoute(conPerfil);
       })
       .catch(() => {
-        setRouteIncidents([]);
-        if (onFilterIncidentsOnRoute) {
-          onFilterIncidentsOnRoute([]);
-        }
+        setAvisoIncidentes('No se pudieron consultar los incidentes de esta ruta.');
       });
   };
 
@@ -467,7 +475,14 @@ export const PlanificadorRuta: React.FC<PlanificadorRutaProps> = ({
                 perfil={activeRoute.perfilElevacion}
                 elevacionGanada={activeRoute.elevacionGanadaMetros}
                 elevacionPerdida={activeRoute.elevacionPerdidaMetros}
+                onHoverPunto={onHoverElevation}
               />
+
+              {avisoIncidentes && (
+                <p role="status" className="text-[11px] text-amber-800 bg-amber-500/10 border border-amber-500/30 rounded-xl p-2">
+                  {avisoIncidentes}
+                </p>
+              )}
 
               {/* HU-09: Incidents on Route Alert */}
               {routeIncidents.length > 0 ? (
@@ -486,15 +501,18 @@ export const PlanificadorRuta: React.FC<PlanificadorRutaProps> = ({
                     </button>
                   </div>
                   <ul className="text-[11px] text-on-surface-variant divide-y divide-amber-500/20">
-                    {routeIncidents.slice(0, 3).map(inc => (
+                    {routeIncidents.map(inc => (
                       <li key={inc.id} className="py-1 flex items-center justify-between gap-1">
-                        <span className="capitalize font-semibold truncate">{inc.category}: {inc.title}</span>
-                        <span className="text-[10px] text-outline shrink-0">{inc.locationName}</span>
+                        <span className="font-semibold truncate">{inc.categoryName}: {inc.title}</span>
+                        <span className="text-[10px] text-outline shrink-0">
+                          {inc.status === 'CONFIRMED' ? 'Confirmado' : inc.status === 'DISPUTED' ? 'En disputa' : 'Pendiente'}
+                          {' · '}{antiguedadTexto(inc.ageMinutes)}{' · '}{inc.votesConfirm}/{inc.requiredVotes}
+                        </span>
                       </li>
                     ))}
                   </ul>
                 </div>
-              ) : (
+              ) : avisoIncidentes ? null : (
                 <p className="text-[11px] text-primary font-medium flex items-center gap-1">
                   <span className="material-symbols-outlined text-[15px]">verified</span>
                   <span>Sin incidentes reportados en este recorrido</span>

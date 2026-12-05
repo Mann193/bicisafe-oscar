@@ -1,0 +1,222 @@
+# Contrato OpenAPI de ms-alertas (Tabla 13 del DAS). Lo verifica ContratoApiTest en cada build.
+openapi: 3.1.0
+info:
+  title: BiciSafe Lima - ms-alertas
+  version: v1
+  description: 'E4 Rutas guardadas y alertas. Prefijo en el gateway: /api/v1/rutas-guardadas. POST /eventos solo para otros
+    servicios (token de servicio).'
+paths:
+  /api/v1/rutas-guardadas:
+    get:
+      tags:
+      - ruta-guardada-controller
+      operationId: listar
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RutaGuardadaResponse'
+    post:
+      tags:
+      - ruta-guardada-controller
+      operationId: guardar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuardarRutaRequest'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RutaGuardadaResponse'
+  /api/v1/rutas-guardadas/{id}:
+    get:
+      tags:
+      - ruta-guardada-controller
+      operationId: obtener
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RutaGuardadaResponse'
+    delete:
+      tags:
+      - ruta-guardada-controller
+      operationId: eliminar
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RespuestaMensaje'
+  /api/v1/rutas-guardadas/{id}/alertas:
+    patch:
+      tags:
+      - ruta-guardada-controller
+      operationId: cambiarAlertas
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CambiarAlertasRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RutaGuardadaResponse'
+  /eventos:
+    post:
+      tags:
+      - receptor-eventos
+      operationId: recibir
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventoDominio'
+        required: true
+      responses:
+        '202':
+          description: Accepted
+components:
+  schemas:
+    EventoDominio:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tipo:
+          type: string
+        emisor:
+          type: string
+        fecha:
+          type: string
+          format: date-time
+        datos:
+          type: object
+          additionalProperties: {}
+    GuardarRutaRequest:
+      type: object
+      properties:
+        nombre:
+          type: string
+          maxLength: 100
+          minLength: 0
+        origenNombre:
+          type: string
+          maxLength: 200
+          minLength: 0
+        destinoNombre:
+          type: string
+          maxLength: 200
+          minLength: 0
+        distanciaKm:
+          type: number
+          format: double
+          minimum: 0
+        duracionMin:
+          type: integer
+          format: int64
+          minimum: 0
+        puntos:
+          type: array
+          items:
+            type: array
+            items:
+              type: number
+              format: double
+          maxItems: 5000
+          minItems: 2
+      required:
+      - nombre
+      - puntos
+    RutaGuardadaResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        nombre:
+          type: string
+        origenNombre:
+          type: string
+        destinoNombre:
+          type: string
+        latOrigen:
+          type: number
+          format: double
+        lngOrigen:
+          type: number
+          format: double
+        latDestino:
+          type: number
+          format: double
+        lngDestino:
+          type: number
+          format: double
+        distanciaKm:
+          type: number
+          format: double
+        duracionMin:
+          type: integer
+          format: int64
+        alertasActivas:
+          type: boolean
+        puntos:
+          type: array
+          items:
+            type: array
+            items:
+              type: number
+              format: double
+        fechaCreacion:
+          type: string
+          format: date-time
+    CambiarAlertasRequest:
+      type: object
+      properties:
+        activas:
+          type: boolean
+      required:
+      - activas
+    RespuestaMensaje:
+      type: object
+      properties:
+        mensaje:
+          type: string
