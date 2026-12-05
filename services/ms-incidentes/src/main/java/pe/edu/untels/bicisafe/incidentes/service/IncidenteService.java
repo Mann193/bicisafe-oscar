@@ -20,8 +20,11 @@ public interface IncidenteService {
     /** Registra un reporte; aplica el límite diario y la detección de duplicados (HU-11). */
     IncidenteResponse reportar(IncidenteRequest solicitud, byte[] foto, UUID autorId);
 
-    /** Confirmar (HU-12) o marcar «ya no existe» (HU-13). Un voto por usuario e incidente. */
-    IncidenteResponse votar(UUID incidenteId, TipoVoto tipo, UUID usuarioId);
+    /**
+     * Confirmar (HU-12) o marcar «ya no existe» (HU-13). Un voto por usuario e incidente.
+     * La confirmación de un usuario con reputación máxima cuenta doble.
+     */
+    IncidenteResponse votar(UUID incidenteId, TipoVoto tipo, UUID usuarioId, Integer reputacion);
 
     /** Reporte de incidente inapropiado (HU-14). */
     IncidenteResponse reportarAbuso(UUID incidenteId, String motivo, String comentario, UUID usuarioId);

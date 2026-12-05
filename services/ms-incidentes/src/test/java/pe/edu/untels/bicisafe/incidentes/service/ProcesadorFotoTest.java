@@ -38,13 +38,21 @@ class ProcesadorFotoTest {
 
     @Test
     void convierteUnaImagenGrandeEnJpegDeMenosDe1Mb() throws Exception {
-        byte[] png = imagen(2400, "png", true);
-        assertThat(png.length).isGreaterThan(ProcesadorFoto.TAMANO_MAXIMO);
+        byte[] png = imagen(760, "png", true);
+        assertThat(png.length).isBetween(ProcesadorFoto.TAMANO_MAXIMO, ProcesadorFoto.TAMANO_MAXIMO_ENTRADA);
         byte[] resultado = procesador.normalizar(png);
         assertThat(resultado.length).isLessThanOrEqualTo(ProcesadorFoto.TAMANO_MAXIMO);
         assertThat(resultado[0] & 0xFF).isEqualTo(0xFF);
         assertThat(resultado[1] & 0xFF).isEqualTo(0xD8);
         assertThat(ImageIO.read(new java.io.ByteArrayInputStream(resultado)).getWidth()).isLessThanOrEqualTo(1600);
+    }
+
+    @Test
+    void rechazaFotosDeMasDe2MbOQueNoSonJpgNiPng() throws Exception {
+        assertThatThrownBy(() -> procesador.normalizar(imagen(1200, "png", true)))
+                .isInstanceOf(SolicitudInvalidaExcepcion.class).hasMessage("La foto debe ser JPG o PNG de hasta 2 MB.");
+        assertThatThrownBy(() -> procesador.normalizar(imagen(100, "gif", false)))
+                .isInstanceOf(SolicitudInvalidaExcepcion.class);
     }
 
     @Test

@@ -1,7 +1,10 @@
 package pe.edu.untels.bicisafe.usuarios.controller;
 
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.Map;
+import org.springframework.http.HttpHeaders;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,6 +21,8 @@ import pe.edu.untels.bicisafe.usuarios.dto.SolicitudRecuperarPassword;
 import pe.edu.untels.bicisafe.usuarios.dto.SolicitudRegistro;
 import pe.edu.untels.bicisafe.usuarios.dto.SolicitudRestablecerPassword;
 import pe.edu.untels.bicisafe.usuarios.dto.SolicitudTokenServicio;
+import pe.edu.untels.bicisafe.usuarios.dto.TokenRevocadoResponse;
+import pe.edu.untels.bicisafe.usuarios.service.RevocacionService;
 import pe.edu.untels.bicisafe.usuarios.service.ServicioAutenticacion;
 import pe.edu.untels.bicisafe.usuarios.service.ServicioRegistro;
 
@@ -28,10 +33,13 @@ public class AuthController {
 
     private final ServicioRegistro servicioRegistro;
     private final ServicioAutenticacion servicioAutenticacion;
+    private final RevocacionService revocacionService;
 
-    public AuthController(ServicioRegistro servicioRegistro, ServicioAutenticacion servicioAutenticacion) {
+    public AuthController(ServicioRegistro servicioRegistro, ServicioAutenticacion servicioAutenticacion,
+                          RevocacionService revocacionService) {
         this.servicioRegistro = servicioRegistro;
         this.servicioAutenticacion = servicioAutenticacion;
+        this.revocacionService = revocacionService;
     }
 
     @PostMapping("/registro")
@@ -50,10 +58,20 @@ public class AuthController {
         return servicioAutenticacion.iniciarSesion(solicitud);
     }
 
-    /** La sesión es sin estado: la SPA descarta el token. Se mantiene por compatibilidad. */
+    /** Cierra la sesión también en el servidor: el token deja de valer (HU-02). */
     @PostMapping("/logout")
-    public RespuestaMensaje cerrarSesion() {
+    public RespuestaMensaje cerrarSesion(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String autorizacion) {
+        if (autorizacion != null && autorizacion.startsWith("Bearer ")) {
+            revocacionService.cerrarSesion(autorizacion.substring(7));
+        }
         return new RespuestaMensaje("Sesión finalizada exitosamente.");
+    }
+
+    /** Identificadores de los tokens cerrados que aún no vencen (los descargan el gateway y los servicios). */
+    @GetMapping("/revocados")
+    public List<TokenRevocadoResponse> revocados() {
+        return revocacionService.vigentes();
     }
 
     @PostMapping("/recuperar-password")

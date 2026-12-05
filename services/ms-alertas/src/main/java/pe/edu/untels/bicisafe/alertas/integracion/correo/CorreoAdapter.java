@@ -47,13 +47,17 @@ public class CorreoAdapter implements ServicioCorreo {
 
     @Override
     @Async
-    public void enviarAlertaIncidente(String destinatario, String nombre, String nombreRuta, String categoria,
-                                      String ubicacion) {
-        enviar(destinatario, "BiciSafe Lima: incidente confirmado en tu ruta «" + nombreRuta + "»",
+    public void enviarAlertaIncidente(String destinatario, String nombre, AlertaIncidente alerta) {
+        enviar(destinatario, "BiciSafe Lima: incidente confirmado en tu ruta «" + alerta.nombreRuta() + "»",
                 "Hola, " + nombre + ":\n\n"
-                        + "La comunidad confirmó un incidente cerca de tu ruta guardada «" + nombreRuta + "».\n\n"
-                        + "Categoría: " + categoria + "\nUbicación: " + ubicacion + "\n\n"
-                        + "Toma precauciones o elige un desvío.\n\nEl equipo de BiciSafe Lima");
+                        + "La comunidad confirmó un incidente cerca de tu ruta guardada «" + alerta.nombreRuta() + "».\n\n"
+                        + "Categoría: " + alerta.categoria() + "\n"
+                        + "Ubicación: " + alerta.ubicacion() + "\n"
+                        + (alerta.descripcion() == null ? "" : "Descripción: " + alerta.descripcion() + "\n")
+                        + "\nVer en el mapa: " + alerta.enlaceMapa() + "\n\n"
+                        + "Toma precauciones o elige un desvío.\n\n"
+                        + "¿No quieres recibir estas alertas? Desactívalas en tu perfil: " + alerta.enlaceAlertas()
+                        + "\n\nEl equipo de BiciSafe Lima");
     }
 
     private void enviar(String destinatario, String asunto, String cuerpo) {

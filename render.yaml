@@ -100,3 +100,5 @@ services:
       - { key: MAIL_USERNAME, sync: false }
       - { key: MAIL_PASSWORD, sync: false }
       - { key: MAIL_FROM, sync: false }
+      - { key: FRONTEND_URL, sync: false }
+      - { key: MS_USUARIOS_URL, sync: false }

@@ -21,7 +21,7 @@ public class RutaGuardadaServiceImpl implements RutaGuardadaService {
     private final int maximoPorUsuario;
 
     public RutaGuardadaServiceImpl(RutaGuardadaRepository rutas,
-                                   @Value("${bicisafe.rutas.maximo-por-usuario:20}") int maximoPorUsuario) {
+                                   @Value("${bicisafe.rutas.maximo-por-usuario:10}") int maximoPorUsuario) {
         this.rutas = rutas;
         this.maximoPorUsuario = maximoPorUsuario;
     }

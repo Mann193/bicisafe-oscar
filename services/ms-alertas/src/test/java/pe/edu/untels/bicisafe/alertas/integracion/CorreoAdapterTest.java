@@ -19,12 +19,15 @@ class CorreoAdapterTest {
     void laAlertaIncluyeRutaCategoriaYUbicacion() {
         JavaMailSender remitente = mock(JavaMailSender.class);
         new CorreoAdapter(remitente, "bicisafe@gmail.com")
-                .enviarAlertaIncidente("ana@test.pe", "Ana", "Casa-Trabajo", "Bache", "Av. Arequipa 1200");
+                .enviarAlertaIncidente("ana@test.pe", "Ana", new pe.edu.untels.bicisafe.alertas.service.ServicioCorreo.AlertaIncidente(
+                        "Casa-Trabajo", "Bache", "Av. Arequipa 1200", "Hueco profundo",
+                        "https://spa/?incidente=1", "https://spa/?vista=perfil"));
         ArgumentCaptor<SimpleMailMessage> mensaje = ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(remitente).send(mensaje.capture());
         assertThat(mensaje.getValue().getTo()).containsExactly("ana@test.pe");
         assertThat(mensaje.getValue().getSubject()).contains("Casa-Trabajo");
-        assertThat(mensaje.getValue().getText()).contains("Bache").contains("Av. Arequipa 1200");
+        assertThat(mensaje.getValue().getText()).contains("Bache").contains("Av. Arequipa 1200")
+                .contains("Descripción: Hueco profundo").contains("https://spa/?incidente=1").contains("https://spa/?vista=perfil");
     }
 
     @Test

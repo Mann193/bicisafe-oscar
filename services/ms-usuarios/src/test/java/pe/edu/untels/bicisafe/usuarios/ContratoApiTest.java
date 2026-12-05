@@ -56,6 +56,10 @@ class ContratoApiTest {
     private EstadisticasUsuariosService estadisticas;
     @MockitoBean
     private ProcesadorEventos procesadorEventos;
+    @MockitoBean
+    private pe.edu.untels.bicisafe.usuarios.service.RevocacionService revocacionService;
+    @MockitoBean
+    private pe.edu.untels.bicisafe.usuarios.repository.TokenRevocadoRepository tokenRevocadoRepository;
 
     @Test
     void losControladoresCumplenElContratoOpenApi() throws Exception {

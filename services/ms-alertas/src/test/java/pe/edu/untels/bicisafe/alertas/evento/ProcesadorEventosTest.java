@@ -28,8 +28,8 @@ class ProcesadorEventosTest {
         UUID incidente = UUID.randomUUID();
         procesador.procesar(new EventoDominio(UUID.randomUUID(), "IncidenteConfirmado", "ms-incidentes", Instant.now(),
                 Map.of("incidenteId", incidente.toString(), "categoria", "Bache", "ubicacion", "Av. Arequipa",
-                        "latitud", -12.09, "longitud", -77.03)));
-        verify(alertas).notificarIncidenteConfirmado(incidente, "Bache", "Av. Arequipa", -12.09, -77.03);
+                        "descripcion", "Hueco", "latitud", -12.09, "longitud", -77.03)));
+        verify(alertas).notificarIncidenteConfirmado(incidente, "Bache", "Av. Arequipa", "Hueco", -12.09, -77.03);
         verify(recibidos).save(any(EventoRecibido.class));
     }
 
@@ -52,6 +52,6 @@ class ProcesadorEventosTest {
         UUID id = UUID.randomUUID();
         when(recibidos.existsById(id)).thenReturn(true);
         procesador.procesar(new EventoDominio(id, "IncidenteConfirmado", "ms-incidentes", Instant.now(), Map.of()));
-        verify(alertas, never()).notificarIncidenteConfirmado(any(), any(), any(), anyDouble(), anyDouble());
+        verify(alertas, never()).notificarIncidenteConfirmado(any(), any(), any(), any(), anyDouble(), anyDouble());
     }
 }

@@ -73,7 +73,7 @@ class SeguridadEndpointsTest extends PruebaWebBase {
     void votoDuplicadoResponde409() throws Exception {
         UUID usuario = UUID.randomUUID();
         UUID incidente = UUID.randomUUID();
-        when(incidenteService.votar(incidente, TipoVoto.CONFIRMAR, usuario))
+        when(incidenteService.votar(incidente, TipoVoto.CONFIRMAR, usuario, null))
                 .thenThrow(new ConflictoExcepcion("Ya votaste en este incidente."));
         mvc.perform(post("/api/v1/incidentes/" + incidente + "/votos").with(conRol("CICLISTA", usuario))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"tipo\":\"CONFIRMAR\"}"))

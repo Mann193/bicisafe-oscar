@@ -31,6 +31,23 @@ class GatewayTest {
 
     private static final KeyPair CLAVES = generar();
     private static final KeyPair OTRAS_CLAVES = generar();
+    private static final com.sun.net.httpserver.HttpServer REVOCADOS = servidorRevocados();
+
+    private static com.sun.net.httpserver.HttpServer servidorRevocados() {
+        try {
+            var servidor = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+            servidor.createContext("/revocados", intercambio -> {
+                byte[] cuerpo = "[{\"jti\":\"sesion-cerrada\"}]".getBytes();
+                intercambio.sendResponseHeaders(200, cuerpo.length);
+                intercambio.getResponseBody().write(cuerpo);
+                intercambio.close();
+            });
+            servidor.start();
+            return servidor;
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     @LocalServerPort
     private int puerto;
@@ -40,6 +57,8 @@ class GatewayTest {
     static void propiedades(DynamicPropertyRegistry registro) {
         registro.add("bicisafe.jwt.clave-publica", () -> ClavesRsa.aPem(CLAVES.getPublic().getEncoded(), "PUBLIC KEY"));
         registro.add("bicisafe.limite.rutas-por-minuto", () -> "3");
+        registro.add("bicisafe.jwt.revocados-uri",
+                () -> "http://127.0.0.1:" + REVOCADOS.getAddress().getPort() + "/revocados");
         registro.add("bicisafe.cors.origenes", () -> "https://bicisafe.vercel.app");
         for (String servicio : new String[] {"USUARIOS", "RUTAS", "INCIDENTES", "ALERTAS"}) {
             registro.add("MS_" + servicio + "_URL", () -> "http://127.0.0.1:1");
@@ -62,7 +81,12 @@ class GatewayTest {
     }
 
     private static String token(String rol, KeyPair claves) throws Exception {
+        return token(rol, claves, UUID.randomUUID().toString());
+    }
+
+    private static String token(String rol, KeyPair claves, String jti) throws Exception {
         JWTClaimsSet claims = new JWTClaimsSet.Builder().subject(UUID.randomUUID().toString()).issuer("bicisafe-lima")
+                .jwtID(jti)
                 .claim("rol", rol).issueTime(new Date()).expirationTime(Date.from(Instant.now().plusSeconds(600))).build();
         SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.RS256), claims);
         jwt.sign(new RSASSASigner(claves.getPrivate()));
@@ -95,6 +119,14 @@ class GatewayTest {
                 .exchange().expectStatus().isEqualTo(503);
         cliente.get().uri("/api/v1/rutas-guardadas").header(HttpHeaders.AUTHORIZATION, "Bearer " + token("CICLISTA", CLAVES))
                 .exchange().expectStatus().isEqualTo(503);
+    }
+
+    @Test
+    void rechazaTokensCerradosConLogout() throws Exception {
+        Thread.sleep(500);
+        cliente.get().uri("/api/v1/rutas-guardadas")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token("CICLISTA", CLAVES, "sesion-cerrada"))
+                .exchange().expectStatus().isUnauthorized();
     }
 
     @Test

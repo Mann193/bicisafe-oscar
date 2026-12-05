@@ -22,6 +22,8 @@ interface MapaInteractivoProps {
   votedIncidentIds?: Record<string, 'CONFIRM' | 'RESOLVE'>;
   /** HU-08: punto del perfil de elevación bajo el cursor. */
   highlightPoint?: [number, number] | null;
+  /** HU-17: incidente que se abre al llegar desde el enlace del correo de alerta. */
+  incidenteInicialId?: string | null;
 }
 
 const ETIQUETA_ESTADO: Record<IncidentStatus, string> = {
@@ -163,7 +165,8 @@ export const MapaInteractivo: React.FC<MapaInteractivoProps> = ({
   onRecenterGPS,
   isPickingLocation,
   votedIncidentIds = {},
-  highlightPoint
+  highlightPoint,
+  incidenteInicialId
 }) => {
   const [filterCategory, setFilterCategory] = useState<'todo' | 'ruta'>('todo');
   // HU-10: filtros por categoría y por estado
@@ -172,6 +175,16 @@ export const MapaInteractivo: React.FC<MapaInteractivoProps> = ({
   const categoriasEnMapa = Array.from(new Map(incidents.map(i => [i.category, i.categoryName])).entries());
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(null);
   const [mapInstance, setMapInstance] = useState<L.Map | null>(null);
+  const [incidenteInicialAbierto, setIncidenteInicialAbierto] = useState(false);
+  React.useEffect(() => {
+    if (!incidenteInicialId || incidenteInicialAbierto) return;
+    const incidente = incidents.find(i => i.id === incidenteInicialId);
+    if (incidente) {
+      setSelectedIncident(incidente);
+      mapInstance?.flyTo([incidente.lat, incidente.lng], 16, { duration: 1 });
+      setIncidenteInicialAbierto(true);
+    }
+  }, [incidenteInicialId, incidenteInicialAbierto, incidents, mapInstance]);
 
   // Filter logic (HU-09, HU-15)
   const filteredIncidents = incidents.filter(inc => {

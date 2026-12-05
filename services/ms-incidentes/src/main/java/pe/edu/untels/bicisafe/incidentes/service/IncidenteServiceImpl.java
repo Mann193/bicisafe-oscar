@@ -119,22 +119,23 @@ public class IncidenteServiceImpl implements IncidenteService {
 
     @Override
     @Transactional
-    public IncidenteResponse votar(UUID incidenteId, TipoVoto tipo, UUID usuarioId) {
+    public IncidenteResponse votar(UUID incidenteId, TipoVoto tipo, UUID usuarioId, Integer reputacion) {
         Instant ahora = Instant.now();
         Incidente incidente = buscarVigente(incidenteId, ahora);
         if (votos.existsByIncidenteIdAndUsuarioId(incidenteId, usuarioId)) {
             throw new ConflictoExcepcion("Ya votaste en este incidente.");
         }
-        votos.save(new Voto(incidenteId, usuarioId, tipo, ahora, CorrelacionId.actual()));
         ReglasComunitarias reglas = parametros.reglas();
+        int peso = tipo == TipoVoto.CONFIRMAR ? reglas.pesoConfirmacion(reputacion) : 1;
+        votos.save(new Voto(incidenteId, usuarioId, tipo, ahora, CorrelacionId.actual()).conPeso(peso));
         if (tipo == TipoVoto.CONFIRMAR) {
-            if (incidente.confirmar(reglas, ahora)) {
+            if (incidente.confirmar(reglas, ahora, peso)) {
                 publicarConfirmacion(incidente);
             }
         } else {
             incidente.marcarYaNoExiste(reglas, ahora);
         }
-        LOGGER.info("Voto {} de {} sobre {} -> {}", tipo, usuarioId, incidenteId, incidente.getEstado());
+        LOGGER.info("Voto {} (peso {}) de {} sobre {} -> {}", tipo, peso, usuarioId, incidenteId, incidente.getEstado());
         return aRespuestas(List.of(incidente), usuarioId).get(0);
     }
 
@@ -197,6 +198,7 @@ public class IncidenteServiceImpl implements IncidenteService {
         alerta.put("incidenteId", incidente.getId().toString());
         alerta.put("categoria", incidente.getCategoria().getNombre());
         alerta.put("titulo", incidente.getTitulo());
+        alerta.put("descripcion", incidente.getDescripcion());
         alerta.put("ubicacion", incidente.getUbicacionTexto());
         alerta.put("latitud", incidente.getLatitud());
         alerta.put("longitud", incidente.getLongitud());

@@ -118,15 +118,22 @@ public class Incidente {
      * Confirmado (en ese momento se publica el evento IncidenteConfirmado).
      */
     public boolean confirmar(ReglasComunitarias reglas, Instant ahora) {
-        confirmaciones++;
+        return confirmar(reglas, ahora, 1);
+    }
+
+    /** @param peso 2 si quien confirma tiene la reputación máxima (HU-12); si no, 1 */
+    public boolean confirmar(ReglasComunitarias reglas, Instant ahora, int peso) {
+        confirmaciones += peso;
         fechaUltimaConfirmacion = ahora;
         boolean pasaAConfirmado = estado != EstadoIncidente.CONFIRMADO && confirmaciones >= reglas.umbralConfirmacion();
         if (pasaAConfirmado) {
             estado = EstadoIncidente.CONFIRMADO;
         }
         if (estado == EstadoIncidente.CONFIRMADO) {
-            // HU-15: confirmado, vence 6 horas después de la última confirmación.
-            fechaExpiracion = ahora.plus(reglas.vigenciaConfirmado());
+            // HU-15: confirmado, vence (vigencia de su categoría × factor) después de la última
+            // confirmación; con los valores por defecto, 2 h × 3 = 6 h.
+            fechaExpiracion = ahora.plus(Duration.ofMinutes((long) categoria.getVigenciaMinutos()
+                    * reglas.factorVigenciaConfirmado()));
         } else {
             recalcularDisputa();
         }

@@ -48,7 +48,8 @@ public class ProcesadorEventos {
                     evento.texto("correo"), evento.texto("nombre"), evento.texto("enlace"));
             case CUENTA_ELIMINADA -> destinatarios.cuentaEliminada(evento.uuid("usuarioId"));
             case INCIDENTE_CONFIRMADO -> alertas.notificarIncidenteConfirmado(evento.uuid("incidenteId"),
-                    evento.texto("categoria"), evento.texto("ubicacion"), evento.numero("latitud"),
+                    evento.texto("categoria"), evento.texto("ubicacion"), evento.texto("descripcion"),
+                    evento.numero("latitud"),
                     evento.numero("longitud"));
             default -> LOGGER.info("Evento {} sin acción en ms-alertas", evento.tipo());
         }

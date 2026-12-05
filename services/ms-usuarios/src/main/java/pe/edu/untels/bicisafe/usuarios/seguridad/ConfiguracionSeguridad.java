@@ -9,6 +9,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
@@ -18,6 +19,8 @@ import pe.edu.untels.bicisafe.commons.seguridad.ClienteTokenServicio;
 import pe.edu.untels.bicisafe.commons.seguridad.ConvertidorRoles;
 import pe.edu.untels.bicisafe.commons.seguridad.RespuestasSeguridad;
 import pe.edu.untels.bicisafe.commons.seguridad.Roles;
+import pe.edu.untels.bicisafe.commons.seguridad.ValidadorRevocacion;
+import pe.edu.untels.bicisafe.usuarios.repository.TokenRevocadoRepository;
 
 /**
  * Seguridad de ms-usuarios: valida los JWT con su propia clave pública, aplica RBAC por
@@ -36,6 +39,7 @@ public class ConfiguracionSeguridad {
             "/api/v1/auth/restablecer-password",
             "/api/v1/auth/token-servicio",
             "/api/v1/auth/jwks",
+            "/api/v1/auth/revocados",
             "/actuator/health/**",
             "/v3/api-docs/**",
             "/swagger-ui/**",
@@ -65,9 +69,12 @@ public class ConfiguracionSeguridad {
     }
 
     @Bean
-    public JwtDecoder jwtDecoder(ClavesFirma claves, @Value("${bicisafe.jwt.emisor:bicisafe-lima}") String emisor) {
+    public JwtDecoder jwtDecoder(ClavesFirma claves, @Value("${bicisafe.jwt.emisor:bicisafe-lima}") String emisor,
+                                 TokenRevocadoRepository revocados) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(claves.publica()).build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(emisor));
+        // ms-usuarios consulta su propia tabla: un token cerrado deja de valer de inmediato aquí.
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(emisor),
+                new ValidadorRevocacion(jti -> jti != null && revocados.existsById(jti))));
         return decoder;
     }
 

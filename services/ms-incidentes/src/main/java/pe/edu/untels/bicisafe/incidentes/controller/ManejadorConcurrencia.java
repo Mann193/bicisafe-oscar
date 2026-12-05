@@ -25,6 +25,13 @@ public class ManejadorConcurrencia {
                 .body(CuerpoError.de("Ya registraste esta acción sobre el incidente.", CorrelacionId.actual()));
     }
 
+    /** HU-11: la foto se acepta hasta 2 MB. */
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<CuerpoError> fotoGrande(org.springframework.web.multipart.MaxUploadSizeExceededException e) {
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
+                .body(CuerpoError.deCampo("foto", "La foto debe ser JPG o PNG de hasta 2 MB.", CorrelacionId.actual()));
+    }
+
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     public ResponseEntity<CuerpoError> concurrencia(ObjectOptimisticLockingFailureException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT)

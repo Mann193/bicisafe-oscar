@@ -24,6 +24,7 @@ bicisafe:
     emisor: ${JWT_EMISOR:bicisafe-lima}
     clave-publica: ${JWT_CLAVE_PUBLICA:}
     jwk-set-uri: ${MS_USUARIOS_URL:http://localhost:8081}/api/v1/auth/jwks
+    revocados-uri: ${MS_USUARIOS_URL:http://localhost:8081}/api/v1/auth/revocados
   servicio:
     nombre: ms-rutas
     secreto: ${SECRETO_SERVICIOS:secreto-servicios-solo-desarrollo}

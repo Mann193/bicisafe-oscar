@@ -76,7 +76,7 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
             throw new ProhibidoExcepcion(
                     "Debes confirmar tu correo electrónico antes de iniciar sesión. Revisa tu bandeja de entrada.");
         }
-        String token = emisorJwt.tokenDeUsuario(usuario.getId(), usuario.getRol().name());
+        String token = emisorJwt.tokenDeUsuario(usuario.getId(), usuario.getRol().name(), usuario.getReputacion());
         return new RespuestaAutenticacion(token, "Bearer", emisorJwt.vigenciaUsuarioMinutos(),
                 RespuestaUsuario.desde(usuario));
     }

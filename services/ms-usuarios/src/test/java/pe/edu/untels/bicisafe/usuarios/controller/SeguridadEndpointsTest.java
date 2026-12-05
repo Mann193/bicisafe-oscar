@@ -55,6 +55,10 @@ class SeguridadEndpointsTest {
     private EstadisticasUsuariosService estadisticas;
     @MockitoBean
     private ProcesadorEventos procesadorEventos;
+    @MockitoBean
+    private pe.edu.untels.bicisafe.usuarios.service.RevocacionService revocacionService;
+    @MockitoBean
+    private pe.edu.untels.bicisafe.usuarios.repository.TokenRevocadoRepository tokenRevocadoRepository;
 
     @Test
     void perfilSinTokenResponde401() throws Exception {
@@ -114,6 +118,18 @@ class SeguridadEndpointsTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores.correo").exists())
                 .andExpect(jsonPath("$.errores.password").exists());
+    }
+
+    @Test
+    void unTokenCerradoConLogoutYaNoSirve() throws Exception {
+        UUID id = UUID.randomUUID();
+        String token = emisor.tokenDeUsuario(id, "CICLISTA", 15);
+        mvc.perform(post("/api/v1/auth/logout").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        org.mockito.Mockito.verify(revocacionService).cerrarSesion(token);
+        when(tokenRevocadoRepository.existsById(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+        mvc.perform(get("/api/v1/usuarios/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/auth/revocados")).andExpect(status().isOk());
     }
 
     @Test

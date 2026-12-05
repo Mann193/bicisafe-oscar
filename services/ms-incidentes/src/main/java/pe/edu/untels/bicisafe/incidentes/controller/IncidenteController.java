@@ -85,7 +85,8 @@ public class IncidenteController {
     @PostMapping("/{id}/votos")
     public IncidenteResponse votar(@PathVariable UUID id, @Valid @RequestBody VotoRequest voto,
                                    @AuthenticationPrincipal Jwt jwt) {
-        return incidenteService.votar(id, voto.tipo(), usuarioId(jwt));
+        UsuarioActual usuario = UsuarioActual.desde(jwt);
+        return incidenteService.votar(id, voto.tipo(), usuario.id(), usuario.reputacion());
     }
 
     @PostMapping("/{id}/reportes-abuso")

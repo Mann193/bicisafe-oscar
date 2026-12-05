@@ -15,6 +15,8 @@ public final class Roles {
     public static final String CLAIM_ROL = "rol";
     public static final String CLAIM_CORREO = "correo";
     public static final String CLAIM_NOMBRE = "nombre";
+    /** Reputación del usuario al iniciar sesión (la usa ms-incidentes para el voto doble, HU-12). */
+    public static final String CLAIM_REPUTACION = "reputacion";
 
     private Roles() {
     }

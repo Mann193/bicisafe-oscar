@@ -1,6 +1,5 @@
 package pe.edu.untels.bicisafe.incidentes.admin;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -26,7 +25,9 @@ public class ParametroService {
     public static final String UMBRAL_CONFIRMACION = "umbral_confirmacion";
     public static final String UMBRAL_RESOLUCION = "umbral_resolucion";
     public static final String UMBRAL_ABUSO = "umbral_abuso";
-    public static final String VIGENCIA_CONFIRMADO_MIN = "vigencia_confirmado_min";
+    public static final String FACTOR_VIGENCIA_CONFIRMADO = "factor_vigencia_confirmado";
+    public static final String REPUTACION_VOTO_DOBLE = "reputacion_voto_doble";
+    public static final String VENTANA_DUPLICADO_H = "ventana_duplicado_h";
     public static final String LIMITE_REPORTES_DIARIOS = "limite_reportes_diarios";
     public static final String RADIO_DUPLICADO_M = "radio_duplicado_m";
     public static final String RADIO_RUTA_M = "radio_ruta_m";
@@ -47,7 +48,8 @@ public class ParametroService {
                 valor(UMBRAL_CONFIRMACION, defecto.umbralConfirmacion()),
                 valor(UMBRAL_RESOLUCION, defecto.umbralResolucion()),
                 valor(UMBRAL_ABUSO, defecto.umbralAbuso()),
-                Duration.ofMinutes(valor(VIGENCIA_CONFIRMADO_MIN, (int) defecto.vigenciaConfirmado().toMinutes())));
+                valor(FACTOR_VIGENCIA_CONFIRMADO, defecto.factorVigenciaConfirmado()),
+                valor(REPUTACION_VOTO_DOBLE, defecto.reputacionVotoDoble()));
     }
 
     @Transactional(readOnly = true)

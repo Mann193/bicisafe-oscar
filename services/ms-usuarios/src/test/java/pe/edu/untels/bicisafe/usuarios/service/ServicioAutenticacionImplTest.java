@@ -74,6 +74,7 @@ class ServicioAutenticacionImplTest {
         assertThat(jwt.getHeaders()).containsEntry("alg", "RS256");
         assertThat(jwt.getSubject()).isEqualTo(usuario.getId().toString());
         assertThat(jwt.getClaimAsString("rol")).isEqualTo("CICLISTA");
+        assertThat(((Number) jwt.getClaim("reputacion")).intValue()).isEqualTo(15);
         assertThat(jwt.getClaims()).doesNotContainKeys("correo", "email");
         assertThat(respuesta.expiracionMinutos()).isEqualTo(1440);
     }

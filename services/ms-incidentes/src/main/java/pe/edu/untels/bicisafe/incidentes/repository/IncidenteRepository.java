@@ -32,16 +32,20 @@ public interface IncidenteRepository extends JpaRepository<Incidente, UUID> {
             """, nativeQuery = true)
     List<Incidente> buscarCercanosATrazado(String trazadoWkt, double radio, Instant ahora);
 
-    /** ¿Hay un incidente vigente de la misma categoría cerca? (detección de duplicados, HU-11). */
+    /**
+     * ¿Hay un reporte de la misma categoría cerca que siga vigente o que se haya creado en
+     * la ventana de duplicados (24 h)? Los resueltos e inválidos no cuentan (HU-11).
+     */
     @Query(value = """
             SELECT count(*) > 0 FROM incidente i
             WHERE i.categoria_id = :categoriaId
-              AND i.estado IN ('PENDIENTE', 'EN_DISPUTA', 'CONFIRMADO')
-              AND i.fecha_expiracion > :ahora
+              AND i.estado NOT IN ('RESUELTO', 'INVALIDO')
+              AND (i.fecha_expiracion > :ahora OR i.fecha_creacion > :desde)
               AND ST_DWithin(i.ubicacion::geography,
                              ST_SetSRID(ST_MakePoint(:longitud, :latitud), 4326)::geography, :radio)
             """, nativeQuery = true)
-    boolean existeVigenteCercano(UUID categoriaId, double latitud, double longitud, double radio, Instant ahora);
+    boolean existeDuplicado(UUID categoriaId, double latitud, double longitud, double radio, Instant ahora,
+                            Instant desde);
 
     @Query("""
             select coalesce(i.distrito, 'Sin distrito') as clave, count(i) as total from Incidente i

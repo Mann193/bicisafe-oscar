@@ -19,8 +19,8 @@ spring:
     create-schemas: false
   servlet:
     multipart:
-      max-file-size: 6MB
-      max-request-size: 7MB
+      max-file-size: 2MB
+      max-request-size: 3MB
 
 server:
   port: ${PORT:8083}
@@ -44,6 +44,7 @@ bicisafe:
     emisor: ${JWT_EMISOR:bicisafe-lima}
     clave-publica: ${JWT_CLAVE_PUBLICA:}
     jwk-set-uri: ${MS_USUARIOS_URL:http://localhost:8081}/api/v1/auth/jwks
+    revocados-uri: ${MS_USUARIOS_URL:http://localhost:8081}/api/v1/auth/revocados
   servicio:
     nombre: ms-incidentes
     secreto: ${SECRETO_SERVICIOS:secreto-servicios-solo-desarrollo}

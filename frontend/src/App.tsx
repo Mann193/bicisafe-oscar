@@ -29,6 +29,9 @@ type Vista = 'mapa' | 'validar' | 'reportar' | 'login' | 'registro' | 'verificar
 interface ContenidoAppProps {
   tokenVerificacion: string | null;
   tokenRestablecer: string | null;
+  /** HU-17: enlaces del correo de alerta (?incidente=<id> abre el incidente; ?vista=perfil abre el perfil). */
+  incidenteInicial?: string | null;
+  vistaInicial?: string | null;
 }
 
 /**
@@ -36,10 +39,13 @@ interface ContenidoAppProps {
  * cyclist reports or validates). E2/E3: real route planning and incident
  * persistence through the services, both resilient to a disconnected backend.
  */
-const ContenidoApp: React.FC<ContenidoAppProps> = ({ tokenVerificacion, tokenRestablecer }) => {
+const ContenidoApp: React.FC<ContenidoAppProps> = ({ tokenVerificacion, tokenRestablecer, incidenteInicial, vistaInicial }) => {
   const { token, usuario, cerrarSesion } = useSesion();
   const [vista, setVista] = useState<Vista>(
-    tokenRestablecer ? 'restablecer' : (tokenVerificacion ? 'verificar' : 'mapa')
+    tokenRestablecer ? 'restablecer'
+      : tokenVerificacion ? 'verificar'
+      : vistaInicial === 'perfil' ? (usuario ? 'perfil' : 'login')
+      : 'mapa'
   );
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [cycleways] = useState(CYCLEWAYS_LIMA);
@@ -233,6 +239,7 @@ const ContenidoApp: React.FC<ContenidoAppProps> = ({ tokenVerificacion, tokenRes
               isPickingLocation={isPickingLocation}
               votedIncidentIds={votedIncidentIds}
               highlightPoint={puntoElevacion}
+              incidenteInicialId={incidenteInicial}
             />
 
             {/* Planificador de Ruta (Desktop) */}
@@ -385,10 +392,17 @@ export const App: React.FC = () => {
   const searchParams = new URLSearchParams(window.location.search);
   const tokenVerificacion = searchParams.get('token');
   const tokenRestablecer = searchParams.get('resetToken');
+  const incidenteInicial = searchParams.get('incidente');
+  const vistaInicial = searchParams.get('vista');
 
   return (
     <ProveedorSesion>
-      <ContenidoApp tokenVerificacion={tokenVerificacion} tokenRestablecer={tokenRestablecer} />
+      <ContenidoApp
+        tokenVerificacion={tokenVerificacion}
+        tokenRestablecer={tokenRestablecer}
+        incidenteInicial={incidenteInicial}
+        vistaInicial={vistaInicial}
+      />
     </ProveedorSesion>
   );
 };

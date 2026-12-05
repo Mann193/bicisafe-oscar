@@ -29,20 +29,23 @@ public class AlertaService {
     private final AlertaEnviadaRepository alertas;
     private final ServicioCorreo correo;
     private final double radioMetros;
+    private final String urlFrontend;
 
     public AlertaService(RutaGuardadaRepository rutas, DestinatarioRepository destinatarios,
                          AlertaEnviadaRepository alertas, ServicioCorreo correo,
-                         @Value("${bicisafe.alertas.radio-metros:500}") double radioMetros) {
+                         @Value("${bicisafe.alertas.radio-metros:500}") double radioMetros,
+                         @Value("${bicisafe.frontend.url:http://localhost:3000}") String urlFrontend) {
         this.rutas = rutas;
         this.destinatarios = destinatarios;
         this.alertas = alertas;
         this.correo = correo;
         this.radioMetros = radioMetros;
+        this.urlFrontend = urlFrontend.replaceAll("/$", "");
     }
 
     /** Devuelve cuántas alertas se enviaron. */
     @Transactional
-    public int notificarIncidenteConfirmado(UUID incidenteId, String categoria, String ubicacion,
+    public int notificarIncidenteConfirmado(UUID incidenteId, String categoria, String ubicacion, String descripcion,
                                             double latitud, double longitud) {
         List<RutaGuardada> afectadas = rutas.buscarAfectadas(latitud, longitud, radioMetros);
         int enviadas = 0;
@@ -57,8 +60,9 @@ public class AlertaService {
                 continue;
             }
             alertas.save(new AlertaEnviada(incidenteId, ruta.getId(), ruta.getUsuarioId(), Instant.now()));
-            correo.enviarAlertaIncidente(destinatario.getCorreo(), destinatario.getNombre(), ruta.getNombre(),
-                    categoria, ubicacion);
+            correo.enviarAlertaIncidente(destinatario.getCorreo(), destinatario.getNombre(),
+                    new ServicioCorreo.AlertaIncidente(ruta.getNombre(), categoria, ubicacion, descripcion,
+                            urlFrontend + "/?incidente=" + incidenteId, urlFrontend + "/?vista=perfil"));
             enviadas++;
         }
         LOGGER.info("Incidente {} confirmado: {} rutas afectadas, {} alertas enviadas", incidenteId,

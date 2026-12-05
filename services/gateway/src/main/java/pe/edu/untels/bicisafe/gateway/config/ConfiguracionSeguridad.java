@@ -20,7 +20,10 @@ import org.springframework.web.server.ServerWebExchange;
 import pe.edu.untels.bicisafe.commons.correlacion.CorrelacionId;
 import pe.edu.untels.bicisafe.commons.seguridad.ClavesRsa;
 import pe.edu.untels.bicisafe.commons.seguridad.ConvertidorRoles;
+import pe.edu.untels.bicisafe.commons.seguridad.ListaRevocacion;
 import pe.edu.untels.bicisafe.commons.seguridad.PropiedadesJwt;
+import pe.edu.untels.bicisafe.commons.seguridad.ValidadorRevocacion;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import pe.edu.untels.bicisafe.commons.seguridad.Roles;
 import reactor.core.publisher.Mono;
 
@@ -72,12 +75,24 @@ public class ConfiguracionSeguridad {
     }
 
     @Bean
-    public ReactiveJwtDecoder jwtDecoder(PropiedadesJwt propiedades) {
+    public ReactiveJwtDecoder jwtDecoder(PropiedadesJwt propiedades,
+                                         org.springframework.beans.factory.ObjectProvider<ListaRevocacion> lista) {
         NimbusReactiveJwtDecoder decoder = propiedades.tieneClavePublica()
                 ? NimbusReactiveJwtDecoder.withPublicKey(ClavesRsa.leerPublica(propiedades.clavePublica())).build()
                 : NimbusReactiveJwtDecoder.withJwkSetUri(propiedades.jwkSetUri()).build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(propiedades.emisor()));
+        ListaRevocacion revocados = lista.getIfAvailable();
+        decoder.setJwtValidator(revocados == null
+                ? JwtValidators.createDefaultWithIssuer(propiedades.emisor())
+                : new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(propiedades.emisor()),
+                        new ValidadorRevocacion(revocados::estaRevocado)));
         return decoder;
+    }
+
+    /** Tokens cerrados con «Cerrar sesión» (HU-02), descargados de ms-usuarios cada 30 s. */
+    @Bean(destroyMethod = "close")
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "bicisafe.jwt", name = "revocados-uri")
+    public ListaRevocacion listaRevocacion(PropiedadesJwt propiedades) {
+        return new ListaRevocacion(propiedades.revocadosUri(), java.time.Duration.ofSeconds(30));
     }
 
     static Mono<Void> escribir(ServerWebExchange exchange, HttpStatus estado, String mensaje) {

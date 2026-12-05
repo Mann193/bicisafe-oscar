@@ -65,12 +65,12 @@ class AlertasServiciosTest {
 
     @Test
     void validaCoordenadasYLimiteDeRutas() {
-        RutaGuardadaServiceImpl servicio = new RutaGuardadaServiceImpl(rutas, 1);
+        RutaGuardadaServiceImpl servicio = new RutaGuardadaServiceImpl(rutas, 10);
         assertThatThrownBy(() -> servicio.guardar(usuario, new GuardarRutaRequest("x", null, null, 1, 1,
                 List.of(new double[] {-12.0, -77.0}, new double[] {200, 0})))).isInstanceOf(SolicitudInvalidaExcepcion.class);
-        when(rutas.countByUsuarioId(usuario)).thenReturn(1L);
+        when(rutas.countByUsuarioId(usuario)).thenReturn(10L);
         assertThatThrownBy(() -> servicio.guardar(usuario, new GuardarRutaRequest("x", null, null, 1, 1, puntos)))
-                .isInstanceOf(LimiteExcedidoExcepcion.class);
+                .isInstanceOf(LimiteExcedidoExcepcion.class).hasMessageContaining("10 rutas");
     }
 
     @Test
@@ -83,11 +83,13 @@ class AlertasServiciosTest {
         when(destinatarios.findById(usuario)).thenReturn(Optional.of(new Destinatario(usuario, "ana@test.pe", "Ana", Instant.now())));
         when(alertas.existsByIncidenteIdAndRutaId(incidente, r2.getId())).thenReturn(true);
 
-        int enviadas = new AlertaService(rutas, destinatarios, alertas, correo, 500)
-                .notificarIncidenteConfirmado(incidente, "Bache", "Av. Arequipa", -12.09, -77.035);
+        int enviadas = new AlertaService(rutas, destinatarios, alertas, correo, 500, "https://bicisafe.vercel.app/")
+                .notificarIncidenteConfirmado(incidente, "Bache", "Av. Arequipa", "Hueco profundo", -12.09, -77.035);
 
         assertThat(enviadas).isEqualTo(1);
-        verify(correo).enviarAlertaIncidente("ana@test.pe", "Ana", "Casa-Trabajo", "Bache", "Av. Arequipa");
+        verify(correo).enviarAlertaIncidente("ana@test.pe", "Ana", new ServicioCorreo.AlertaIncidente("Casa-Trabajo",
+                "Bache", "Av. Arequipa", "Hueco profundo", "https://bicisafe.vercel.app/?incidente=" + incidente,
+                "https://bicisafe.vercel.app/?vista=perfil"));
         verify(alertas).save(any(AlertaEnviada.class));
     }
 
@@ -107,6 +109,6 @@ class AlertasServiciosTest {
         servicio.cuentaEliminada(usuario);
         verify(rutas).eliminarDeUsuario(usuario);
         verify(destinatarios).deleteById(usuario);
-        verify(correo, never()).enviarAlertaIncidente(any(), any(), any(), any(), eq("x"));
+        verify(correo, never()).enviarAlertaIncidente(any(), eq("x"), any());
     }
 }

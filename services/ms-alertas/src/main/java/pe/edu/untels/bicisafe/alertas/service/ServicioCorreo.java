@@ -10,6 +10,10 @@ public interface ServicioCorreo {
 
     void enviarRecuperacion(String destinatario, String nombre, String enlace);
 
-    void enviarAlertaIncidente(String destinatario, String nombre, String nombreRuta, String categoria,
-                               String ubicacion);
+    /** HU-17: ruta, categoría, ubicación y descripción, con enlaces al mapa y para desactivar alertas. */
+    void enviarAlertaIncidente(String destinatario, String nombre, AlertaIncidente alerta);
+
+    record AlertaIncidente(String nombreRuta, String categoria, String ubicacion, String descripcion,
+                           String enlaceMapa, String enlaceAlertas) {
+    }
 }

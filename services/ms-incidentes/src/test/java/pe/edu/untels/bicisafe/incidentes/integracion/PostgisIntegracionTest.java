@@ -54,8 +54,16 @@ class PostgisIntegracionTest {
         var resultado = servicio.cercanosATrazado(trazado, 150.0);
 
         assertThat(resultado).extracting("id").containsExactly(cerca.getId());
-        assertThat(incidentes.existeVigenteCercano(bache.getId(), -12.2702, -76.8702, 50, ahora)).isTrue();
-        assertThat(incidentes.existeVigenteCercano(bache.getId(), -12.2750, -76.8702, 50, ahora)).isFalse();
+        Instant hace24h = ahora.minusSeconds(24 * 3600);
+        assertThat(incidentes.existeDuplicado(bache.getId(), -12.2702, -76.8702, 50, ahora, hace24h)).isTrue();
+        assertThat(incidentes.existeDuplicado(bache.getId(), -12.2750, -76.8702, 50, ahora, hace24h)).isFalse();
+        // Un reporte vencido hace poco sigue contando como duplicado dentro de las 24 horas (HU-11).
+        Incidente vencido = Incidente.reportar(bache, "Viejo", "d", "u", null, -12.2900, -76.8702, UUID.randomUUID(),
+                ahora.minusSeconds(3 * 3600));
+        vencido.expirarSiVencio(ahora);
+        incidentes.saveAndFlush(vencido);
+        assertThat(incidentes.existeDuplicado(bache.getId(), -12.2901, -76.8702, 50, ahora, hace24h)).isTrue();
+        assertThat(incidentes.existeDuplicado(bache.getId(), -12.2901, -76.8702, 50, ahora, ahora.minusSeconds(3600))).isFalse();
     }
 
     @Test

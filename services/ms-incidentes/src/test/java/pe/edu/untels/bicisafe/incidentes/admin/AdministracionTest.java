@@ -116,8 +116,9 @@ class AdministracionTest {
                 .isInstanceOf(LimiteExcedidoExcepcion.class);
 
         when(repo.countByAutorIdAndFechaCreacionGreaterThanEqual(eq(autor), any())).thenReturn(2L);
-        when(repo.existeVigenteCercano(eq(bache.getId()), anyDouble(), anyDouble(), anyDouble(), any())).thenReturn(true);
+        when(parametros.valor(eq(ParametroService.VENTANA_DUPLICADO_H), any(Integer.class))).thenReturn(24);
+        when(repo.existeDuplicado(eq(bache.getId()), anyDouble(), anyDouble(), anyDouble(), any(), any())).thenReturn(true);
         assertThatThrownBy(() -> validador.validar(autor, bache, -12.1, -77.0, Instant.now()))
-                .isInstanceOf(ConflictoExcepcion.class).hasMessageContaining("50 m");
+                .isInstanceOf(ConflictoExcepcion.class).hasMessageContaining("50 m").hasMessageContaining("24 horas");
     }
 }

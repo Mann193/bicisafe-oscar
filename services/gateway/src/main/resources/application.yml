@@ -51,6 +51,7 @@ bicisafe:
     emisor: ${JWT_EMISOR:bicisafe-lima}
     clave-publica: ${JWT_CLAVE_PUBLICA:}
     jwk-set-uri: ${MS_USUARIOS_URL:http://localhost:8081}/api/v1/auth/jwks
+    revocados-uri: ${MS_USUARIOS_URL:http://localhost:8081}/api/v1/auth/revocados
   cors:
     origenes: ${CORS_ORIGENES:http://localhost:3000,http://localhost:5173}
   limite:

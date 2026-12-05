@@ -42,6 +42,19 @@ class IncidenteTest {
     }
 
     @Test
+    void laVigenciaDelConfirmadoDependeDeLaCategoria() {
+        Categoria obra = new Categoria("OBRAS", "Obra", "c", 240);
+        Incidente i = Incidente.reportar(obra, "Obra", "d", "u", null, -12.09, -77.03, UUID.randomUUID(), t0);
+        assertThat(i.getFechaExpiracion()).isEqualTo(t0.plus(Duration.ofHours(4)));
+        assertThat(i.confirmar(reglas, t0, 2)).isTrue();
+        assertThat(i.getConfirmaciones()).isEqualTo(3);
+        assertThat(i.getFechaExpiracion()).isEqualTo(t0.plus(Duration.ofHours(12)));
+        assertThat(reglas.pesoConfirmacion(20)).isEqualTo(2);
+        assertThat(reglas.pesoConfirmacion(19)).isEqualTo(1);
+        assertThat(reglas.pesoConfirmacion(null)).isEqualTo(1);
+    }
+
+    @Test
     void votosEnConflictoLoPonenEnDisputaYTresMarcasLoResuelven() {
         Incidente i = nuevo();
         i.confirmar(reglas, t0);
@@ -76,7 +89,7 @@ class IncidenteTest {
     @Test
     void umbralesConfigurablesSeRespetan() {
         Incidente i = nuevo();
-        ReglasComunitarias cinco = new ReglasComunitarias(5, 3, 3, Duration.ofHours(6));
+        ReglasComunitarias cinco = new ReglasComunitarias(5, 3, 3, 3, 20);
         i.confirmar(cinco, t0);
         i.confirmar(cinco, t0);
         assertThat(i.getEstado()).isNotEqualTo(EstadoIncidente.CONFIRMADO);

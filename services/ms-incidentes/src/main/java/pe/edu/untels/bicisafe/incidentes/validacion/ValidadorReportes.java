@@ -35,9 +35,12 @@ public class ValidadorReportes {
             throw new LimiteExcedidoExcepcion("Alcanzaste el límite de " + limite + " reportes por día.");
         }
         int radio = parametros.valor(ParametroService.RADIO_DUPLICADO_M, 50);
-        if (incidentes.existeVigenteCercano(categoria.getId(), latitud, longitud, radio, ahora)) {
-            throw new ConflictoExcepcion("ubicacion", "Ya hay un incidente de " + categoria.getNombre().toLowerCase()
-                    + " vigente a menos de " + radio + " m. Confírmalo en lugar de crear uno nuevo.");
+        int ventanaHoras = parametros.valor(ParametroService.VENTANA_DUPLICADO_H, 24);
+        if (incidentes.existeDuplicado(categoria.getId(), latitud, longitud, radio, ahora,
+                ahora.minus(java.time.Duration.ofHours(ventanaHoras)))) {
+            throw new ConflictoExcepcion("ubicacion", "Ya se reportó un incidente de " + categoria.getNombre().toLowerCase()
+                    + " a menos de " + radio + " m en las últimas " + ventanaHoras
+                    + " horas. Confírmalo en lugar de crear uno nuevo.");
         }
     }
 }

@@ -128,10 +128,10 @@ class IncidenteServiceImplTest {
         UUID b = UUID.randomUUID();
         UUID c = UUID.randomUUID();
 
-        assertThat(servicio.votar(i.getId(), TipoVoto.CONFIRMAR, b).estado()).isEqualTo("PENDIENTE");
+        assertThat(servicio.votar(i.getId(), TipoVoto.CONFIRMAR, b, null).estado()).isEqualTo("PENDIENTE");
         verify(eventos, never()).registrar(any(), any(), anyMap());
 
-        IncidenteResponse r = servicio.votar(i.getId(), TipoVoto.CONFIRMAR, c);
+        IncidenteResponse r = servicio.votar(i.getId(), TipoVoto.CONFIRMAR, c, null);
 
         assertThat(r.estado()).isEqualTo("CONFIRMADO");
         verify(eventos).registrar(eq(TiposEvento.INCIDENTE_CONFIRMADO), eq(TiposEvento.DESTINO_ALERTAS), anyMap());
@@ -140,18 +140,32 @@ class IncidenteServiceImplTest {
     }
 
     @Test
+    void laConfirmacionDeUnUsuarioConReputacion20CuentaDoble() {
+        Incidente i = existente();
+        IncidenteResponse r = servicio.votar(i.getId(), TipoVoto.CONFIRMAR, UUID.randomUUID(), 20);
+        assertThat(r.confirmaciones()).isEqualTo(3);
+        assertThat(r.estado()).isEqualTo("CONFIRMADO");
+        ArgumentCaptor<Voto> voto = ArgumentCaptor.forClass(Voto.class);
+        verify(votos).save(voto.capture());
+        assertThat(voto.getValue().getPeso()).isEqualTo(2);
+        Incidente otro = existente();
+        assertThat(servicio.votar(otro.getId(), TipoVoto.CONFIRMAR, UUID.randomUUID(), 19).confirmaciones()).isEqualTo(2);
+        assertThat(servicio.votar(otro.getId(), TipoVoto.YA_NO_EXISTE, UUID.randomUUID(), 20).marcasYaNoExiste()).isEqualTo(1);
+    }
+
+    @Test
     void unUsuarioNoVotaDosVecesNiSobreIncidentesNoVigentes() {
         Incidente i = existente();
         UUID b = UUID.randomUUID();
         when(votos.existsByIncidenteIdAndUsuarioId(i.getId(), b)).thenReturn(true);
-        assertThatThrownBy(() -> servicio.votar(i.getId(), TipoVoto.YA_NO_EXISTE, b)).isInstanceOf(ConflictoExcepcion.class);
+        assertThatThrownBy(() -> servicio.votar(i.getId(), TipoVoto.YA_NO_EXISTE, b, null)).isInstanceOf(ConflictoExcepcion.class);
 
         for (int k = 0; k < 3; k++) {
             i.marcarYaNoExiste(ReglasComunitarias.porDefecto(), Instant.now());
         }
-        assertThatThrownBy(() -> servicio.votar(i.getId(), TipoVoto.CONFIRMAR, UUID.randomUUID()))
+        assertThatThrownBy(() -> servicio.votar(i.getId(), TipoVoto.CONFIRMAR, UUID.randomUUID(), null))
                 .hasMessageContaining("ya no está vigente");
-        assertThatThrownBy(() -> servicio.votar(UUID.randomUUID(), TipoVoto.CONFIRMAR, b))
+        assertThatThrownBy(() -> servicio.votar(UUID.randomUUID(), TipoVoto.CONFIRMAR, b, null))
                 .isInstanceOf(NoEncontradoExcepcion.class);
     }
 
@@ -159,7 +173,7 @@ class IncidenteServiceImplTest {
     void tresMarcasYaNoExisteLoResuelven() {
         Incidente i = existente();
         for (int k = 0; k < 3; k++) {
-            servicio.votar(i.getId(), TipoVoto.YA_NO_EXISTE, UUID.randomUUID());
+            servicio.votar(i.getId(), TipoVoto.YA_NO_EXISTE, UUID.randomUUID(), null);
         }
         assertThat(i.getEstado()).isEqualTo(EstadoIncidente.RESUELTO);
     }

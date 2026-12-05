@@ -23,9 +23,15 @@ import pe.edu.untels.bicisafe.commons.error.SolicitudInvalidaExcepcion;
 public class ProcesadorFoto {
 
     static final int TAMANO_MAXIMO = 1024 * 1024;
+    /** HU-11: se aceptan fotos JPG o PNG de hasta 2 MB. */
+    static final int TAMANO_MAXIMO_ENTRADA = 2 * 1024 * 1024;
+    private static final String MENSAJE_FORMATO = "La foto debe ser JPG o PNG de hasta 2 MB.";
     private static final int LADO_MAXIMO = 1600;
 
     public byte[] normalizar(byte[] original) {
+        if (original.length > TAMANO_MAXIMO_ENTRADA || !(esJpeg(original) || esPng(original))) {
+            throw new SolicitudInvalidaExcepcion("foto", MENSAJE_FORMATO);
+        }
         BufferedImage imagen = leer(original);
         if (original.length <= TAMANO_MAXIMO && esJpeg(original)) {
             return original;
@@ -53,6 +59,10 @@ public class ProcesadorFoto {
         } catch (IOException e) {
             throw new SolicitudInvalidaExcepcion("foto", "No se pudo leer la foto.");
         }
+    }
+
+    private static boolean esPng(byte[] datos) {
+        return datos.length > 8 && (datos[0] & 0xFF) == 0x89 && datos[1] == 'P' && datos[2] == 'N' && datos[3] == 'G';
     }
 
     private static boolean esJpeg(byte[] datos) {

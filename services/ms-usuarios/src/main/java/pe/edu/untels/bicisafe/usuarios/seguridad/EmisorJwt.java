@@ -40,11 +40,16 @@ public class EmisorJwt {
     }
 
     public String tokenDeUsuario(UUID usuarioId, String rol) {
-        return firmar(usuarioId.toString(), rol, vigenciaUsuario);
+        return tokenDeUsuario(usuarioId, rol, null);
+    }
+
+    /** Token del usuario con su reputación al iniciar sesión (voto doble, HU-12). */
+    public String tokenDeUsuario(UUID usuarioId, String rol, Integer reputacion) {
+        return firmar(usuarioId.toString(), rol, reputacion, vigenciaUsuario);
     }
 
     public String tokenDeServicio(String nombreServicio) {
-        return firmar(nombreServicio, Roles.SERVICIO, vigenciaServicio);
+        return firmar(nombreServicio, Roles.SERVICIO, null, vigenciaServicio);
     }
 
     public long vigenciaUsuarioMinutos() {
@@ -55,17 +60,19 @@ public class EmisorJwt {
         return vigenciaServicio.toSeconds();
     }
 
-    private String firmar(String sujeto, String rol, Duration vigencia) {
+    private String firmar(String sujeto, String rol, Integer reputacion, Duration vigencia) {
         Instant ahora = Instant.now();
-        JwtClaimsSet claims = JwtClaimsSet.builder()
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer(emisor)
                 .subject(sujeto)
                 .id(UUID.randomUUID().toString())
                 .issuedAt(ahora)
                 .expiresAt(ahora.plus(vigencia))
-                .claim(Roles.CLAIM_ROL, rol)
-                .build();
+                .claim(Roles.CLAIM_ROL, rol);
+        if (reputacion != null) {
+            claims.claim(Roles.CLAIM_REPUTACION, reputacion);
+        }
         JwsHeader cabecera = JwsHeader.with(SignatureAlgorithm.RS256).keyId(idClave).build();
-        return codificador.encode(JwtEncoderParameters.from(cabecera, claims)).getTokenValue();
+        return codificador.encode(JwtEncoderParameters.from(cabecera, claims.build())).getTokenValue();
     }
 }

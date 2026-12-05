@@ -50,10 +50,13 @@ logging:
     level: "%5p [%X{correlacionId:-}]"
 
 bicisafe:
+  frontend:
+    url: ${FRONTEND_URL:http://localhost:3000}
   jwt:
     emisor: ${JWT_EMISOR:bicisafe-lima}
     clave-publica: ${JWT_CLAVE_PUBLICA:}
     jwk-set-uri: ${MS_USUARIOS_URL:http://localhost:8081}/api/v1/auth/jwks
+    revocados-uri: ${MS_USUARIOS_URL:http://localhost:8081}/api/v1/auth/revocados
   correo:
     remitente: ${MAIL_FROM:${MAIL_USERNAME:no-reply@bicisafe.pe}}
   alertas:

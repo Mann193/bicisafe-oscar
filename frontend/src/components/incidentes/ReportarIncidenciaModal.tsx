@@ -101,6 +101,13 @@ export const ReportarIncidenciaModal: React.FC<ReportarIncidenciaModalProps> = (
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const archivo = e.target.files?.[0];
     if (!archivo) return;
+    // HU-11: fotos JPG o PNG de hasta 2 MB (luego se comprimen a 1 MB, AD-12).
+    if (!['image/jpeg', 'image/png'].includes(archivo.type) || archivo.size > 2 * 1024 * 1024) {
+      setError('La foto debe ser JPG o PNG de hasta 2 MB.');
+      e.target.value = '';
+      return;
+    }
+    setError(null);
     try {
       const comprimida = await comprimirFoto(archivo);
       setFoto(comprimida);
@@ -236,6 +243,7 @@ export const ReportarIncidenciaModal: React.FC<ReportarIncidenciaModalProps> = (
                 <input type="file" accept="image/jpeg,image/png" onChange={handleFileChange} className="sr-only" />
                 <span className="material-symbols-outlined text-[16px] text-primary">add_photo_alternate</span>
                 <span>Subir foto</span>
+                <span className="text-[10px] text-outline">(JPG o PNG, máx. 2 MB)</span>
               </label>
               {photoPreview && (
                 <div className="relative inline-block">
